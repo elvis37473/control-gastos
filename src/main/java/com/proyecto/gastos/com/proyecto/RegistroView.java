@@ -110,7 +110,7 @@ public class RegistroView extends VerticalLayout {
         iniciarSesion.addClassName("enlace-autenticacion");
         iniciarSesion.getStyle()
                 .set("display", "block")
-                .set("width", "100%")
+                .set("width", "auto")
                 .set("min-height", "24px")
                 .set("line-height", "24px")
                 .set("padding", "0")
@@ -126,11 +126,13 @@ public class RegistroView extends VerticalLayout {
         acciones.getStyle().set("margin-top", "2px");
         VerticalLayout enlacePrincipal = new VerticalLayout(iniciarSesion);
         enlacePrincipal.setWidthFull();
+        enlacePrincipal.setMaxWidth("360px");
         enlacePrincipal.setPadding(false);
         enlacePrincipal.setSpacing(false);
         enlacePrincipal.setAlignItems(FlexComponent.Alignment.CENTER);
+        enlacePrincipal.addClassName("enlace-iniciar-sesion");
         enlacePrincipal.getStyle()
-                .set("margin-top", "-8px")
+                .set("margin-top", "6px")
                 .set("box-sizing", "border-box");
 
         avisoDatos.setWidthFull();
