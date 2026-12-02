@@ -86,24 +86,37 @@ public class RegistroView extends VerticalLayout {
         botonRegistrar.setWidthFull();
         FormLayout formulario = new FormLayout(
                 nombreUsuario, correo, codigoInvitacion,
-                contrasena, confirmarContrasena, botonRegistrar);
+                contrasena, confirmarContrasena);
         formulario.setWidthFull();
         formulario.setMaxWidth("360px");
         formulario.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
 
-        avisoDatos.setWidthFull();
-        avisoDatos.getStyle().set("max-width", "360px").set("margin", "0");
+        botonRegistrar.getStyle()
+                .set("margin", "0")
+                .set("box-sizing", "border-box");
         iniciarSesion.setHref("login");
         iniciarSesion.setText("Volver a iniciar sesión");
         iniciarSesion.addClassName("enlace-autenticacion");
-        iniciarSesion.setWidthFull();
-        iniciarSesion.getStyle().set("text-align", "center");
+        iniciarSesion.getStyle()
+                .set("display", "block")
+                .set("width", "100%")
+                .set("text-align", "center")
+                .set("box-sizing", "border-box");
+        VerticalLayout acciones = new VerticalLayout(botonRegistrar, iniciarSesion);
+        acciones.setWidthFull();
+        acciones.setMaxWidth("360px");
+        acciones.setPadding(false);
+        acciones.setSpacing(false);
+        acciones.getStyle().set("gap", "12px");
+
+        avisoDatos.setWidthFull();
+        avisoDatos.getStyle().set("max-width", "360px").set("margin", "0");
         titulo.getStyle().set("margin", "0");
         marcaAutenticacion = Utilidades.crearMarcaAutenticacion(
                 selectorRegional.getLanguageCode());
         tarjeta = new VerticalLayout(
                 marcaAutenticacion, selectorRegional, titulo, avisoDatos,
-                formulario, iniciarSesion);
+                formulario, acciones);
         tarjeta.addClassName("panel-autenticacion");
         tarjeta.setWidthFull();
         tarjeta.setMaxWidth("460px");
