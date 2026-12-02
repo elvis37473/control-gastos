@@ -72,6 +72,38 @@ public final class Utilidades {
             .panel-autenticacion {
                 animation: aparecer 220ms ease-out both;
             }
+            .registro-layout {
+                min-height: 100dvh;
+                height: auto;
+                overflow-y: auto;
+            }
+            .registro-layout .panel-autenticacion {
+                max-width: min(460px, calc(100vw - 32px));
+                margin: 0 auto;
+                overflow: visible;
+            }
+            .registro-layout vaadin-form-layout,
+            .registro-layout vaadin-form-item,
+            .registro-layout vaadin-text-field,
+            .registro-layout vaadin-password-field,
+            .registro-layout vaadin-email-field,
+            .registro-layout vaadin-button,
+            .registro-layout a {
+                box-sizing: border-box;
+            }
+            @media (max-width: 520px) {
+                .registro-layout {
+                    justify-content: flex-start;
+                    padding: 12px 12px 20px;
+                }
+                .registro-layout .panel-autenticacion {
+                    width: 100%;
+                    max-width: none;
+                    border-radius: 16px;
+                    padding: 20px 16px;
+                    gap: 12px;
+                }
+            }
             .enlace-autenticacion {
                 border-radius: 4px;
                 transition: color 160ms ease;

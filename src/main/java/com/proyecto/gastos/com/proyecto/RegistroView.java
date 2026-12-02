@@ -57,10 +57,17 @@ public class RegistroView extends VerticalLayout {
                 preferenciasRegionalesService.idiomaSugerido(localeNavegador),
                 preferenciasRegionalesService.paisSugerido(localeNavegador),
                 this::cambiarIdioma);
+        addClassName("registro-layout");
         setSizeFull();
-        setPadding(true);
+        setPadding(false);
         setAlignItems(FlexComponent.Alignment.CENTER);
         setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
+        getStyle()
+                .set("min-height", "100dvh")
+                .set("height", "auto")
+                .set("box-sizing", "border-box")
+                .set("overflow-y", "auto")
+                .set("padding", "24px");
         getStyle().set("background",
                 "radial-gradient(circle at 12% 18%, rgba(37, 99, 235, 0.10), transparent 28%), "
                         + "radial-gradient(circle at 88% 82%, rgba(124, 58, 237, 0.08), transparent 30%), "
@@ -90,6 +97,7 @@ public class RegistroView extends VerticalLayout {
         formulario.setWidthFull();
         formulario.setMaxWidth("360px");
         formulario.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
+        formulario.getStyle().set("gap", "14px");
 
         botonRegistrar.getStyle()
                 .set("margin", "0")
@@ -121,14 +129,17 @@ public class RegistroView extends VerticalLayout {
         tarjeta.setWidthFull();
         tarjeta.setMaxWidth("460px");
         tarjeta.setAlignItems(FlexComponent.Alignment.CENTER);
-        tarjeta.setPadding(true);
-        tarjeta.setSpacing(true);
+        tarjeta.setPadding(false);
+        tarjeta.setSpacing(false);
         tarjeta.getStyle()
                 .set("box-sizing", "border-box")
                 .set("background-color", Utilidades.SUPERFICIE)
                 .set("border", "1px solid " + Utilidades.BORDE)
                 .set("border-radius", "20px")
-                .set("padding", "32px")
+                .set("padding", "28px")
+                .set("gap", "14px")
+                .set("margin", "0")
+                .set("overflow", "visible")
                 .set("box-shadow", "0 20px 55px rgba(15, 23, 42, 0.12)");
         add(tarjeta);
         Utilidades.aplicarEstilosInteractivos(this);
