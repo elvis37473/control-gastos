@@ -94,10 +94,13 @@ public class RegistroView extends VerticalLayout {
         FormLayout formulario = new FormLayout(
                 nombreUsuario, correo, codigoInvitacion,
                 contrasena, confirmarContrasena);
+        formulario.addClassName("registro-formulario");
         formulario.setWidthFull();
         formulario.setMaxWidth("360px");
         formulario.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
-        formulario.getStyle().set("gap", "14px");
+        formulario.getStyle()
+                .set("gap", "14px")
+                .set("box-sizing", "border-box");
 
         botonRegistrar.getStyle()
                 .set("margin", "0")
@@ -137,8 +140,17 @@ public class RegistroView extends VerticalLayout {
                 .set("box-sizing", "border-box");
 
         avisoDatos.setWidthFull();
-        avisoDatos.getStyle().set("max-width", "360px").set("margin", "0");
-        titulo.getStyle().set("margin", "0");
+        avisoDatos.addClassName("registro-descripcion");
+        avisoDatos.getStyle()
+                .set("max-width", "360px")
+                .set("margin", "0")
+                .set("text-align", "left");
+        titulo.addClassName("registro-titulo");
+        titulo.getStyle()
+                .set("width", "100%")
+                .set("max-width", "360px")
+                .set("margin", "0")
+                .set("text-align", "center");
         marcaAutenticacion = Utilidades.crearMarcaAutenticacion(
                 selectorRegional.getLanguageCode());
         tarjeta = new VerticalLayout(

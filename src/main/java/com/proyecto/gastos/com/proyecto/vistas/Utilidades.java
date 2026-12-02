@@ -91,6 +91,33 @@ public final class Utilidades {
             .registro-layout a {
                 box-sizing: border-box;
             }
+            .registro-layout .registro-titulo {
+                width: 100%;
+                max-width: 360px;
+                margin: 0;
+                text-align: center;
+            }
+            .registro-layout .registro-descripcion,
+            .registro-layout .registro-formulario {
+                width: 100%;
+                max-width: 360px;
+                margin: 0;
+                text-align: left;
+            }
+            .registro-layout .registro-formulario vaadin-form-item,
+            .registro-layout .registro-formulario vaadin-form-item::part(label),
+            .registro-layout .registro-formulario vaadin-text-field,
+            .registro-layout .registro-formulario vaadin-password-field,
+            .registro-layout .registro-formulario vaadin-email-field {
+                width: 100%;
+                text-align: left;
+            }
+            .registro-layout .registro-formulario vaadin-form-item::part(helper),
+            .registro-layout .registro-formulario vaadin-text-field::part(helper),
+            .registro-layout .registro-formulario vaadin-password-field::part(helper),
+            .registro-layout .registro-formulario vaadin-email-field::part(helper) {
+                text-align: left;
+            }
             .registro-layout vaadin-button {
                 height: 44px;
                 min-height: 44px;
