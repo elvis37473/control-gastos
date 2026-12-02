@@ -160,21 +160,11 @@ public class RegistroView extends VerticalLayout {
                 .set("margin", "0")
                 .set("text-align", "center");
         titulo.getStyle().set("align-self", "center");
-        VerticalLayout bloqueSuperior = new VerticalLayout(
-                selectorRegional, titulo, avisoDatos, formulario);
-        bloqueSuperior.addClassName("registro-bloque-superior");
-        bloqueSuperior.setWidthFull();
-        bloqueSuperior.setMaxWidth("360px");
-        bloqueSuperior.setPadding(false);
-        bloqueSuperior.setSpacing(false);
-        bloqueSuperior.setAlignItems(FlexComponent.Alignment.CENTER);
-        bloqueSuperior.getStyle()
-                .set("gap", "14px")
-                .set("box-sizing", "border-box");
         marcaAutenticacion = Utilidades.crearMarcaAutenticacion(
                 selectorRegional.getLanguageCode());
         tarjeta = new VerticalLayout(
-                marcaAutenticacion, bloqueSuperior, acciones, enlacePrincipal);
+                marcaAutenticacion, selectorRegional, titulo, avisoDatos,
+                formulario, acciones, enlacePrincipal);
         tarjeta.addClassName("panel-autenticacion");
         tarjeta.setWidthFull();
         tarjeta.setMaxWidth("460px");
