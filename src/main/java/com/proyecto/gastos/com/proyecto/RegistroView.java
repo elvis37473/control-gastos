@@ -102,7 +102,12 @@ public class RegistroView extends VerticalLayout {
         formulario.setMaxWidth("360px");
         formulario.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
         formulario.getStyle()
+                .set("width", "360px")
+                .set("max-width", "360px")
                 .set("gap", "14px")
+                .set("margin", "0")
+                .set("padding", "0")
+                .set("align-self", "center")
                 .set("box-sizing", "border-box");
 
         botonRegistrar.getStyle()
