@@ -96,11 +96,15 @@ public final class Utilidades {
                 min-height: 44px;
             }
             .registro-layout .enlace-autenticacion {
+                display: block;
+                width: 100%;
                 min-height: 24px;
                 line-height: 24px;
                 margin: 0;
                 padding: 0;
                 text-align: center;
+                align-self: center;
+                justify-self: center;
             }
             @media (max-width: 520px) {
                 .registro-layout {

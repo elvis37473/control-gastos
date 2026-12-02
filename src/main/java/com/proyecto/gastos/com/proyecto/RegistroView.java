@@ -116,6 +116,7 @@ public class RegistroView extends VerticalLayout {
                 .set("padding", "0")
                 .set("margin", "0")
                 .set("text-align", "center")
+                .set("align-self", "center")
                 .set("box-sizing", "border-box");
         VerticalLayout acciones = new VerticalLayout(botonRegistrar, iniciarSesion);
         acciones.setWidthFull();
