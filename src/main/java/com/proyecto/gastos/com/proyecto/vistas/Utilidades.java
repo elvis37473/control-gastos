@@ -104,6 +104,13 @@ public final class Utilidades {
                 margin: 0;
                 text-align: left;
             }
+            .registro-layout .registro-bloque-superior,
+            .registro-layout .registro-bloque-superior > vaadin-form-layout,
+            .registro-layout .registro-bloque-superior vaadin-vertical-layout {
+                width: 100%;
+                max-width: 360px;
+                box-sizing: border-box;
+            }
             .registro-layout .registro-formulario vaadin-form-item,
             .registro-layout .registro-formulario vaadin-form-item::part(label),
             .registro-layout .registro-formulario vaadin-text-field,
