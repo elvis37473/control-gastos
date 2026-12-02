@@ -46,7 +46,12 @@ public class SecurityConfiguration {
         AuthenticationProvider provider = new ProveedorAutenticacionConLimite(
                 daoProvider, intentosInicioSesionService);
 
-        http.with(VaadinSecurityConfigurer.vaadin(),
+        http.authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                "/healthz",
+                                "/actuator/health")
+                        .permitAll())
+                .with(VaadinSecurityConfigurer.vaadin(),
                 configurer -> configurer.loginView(LoginView.class))
                 .authenticationProvider(provider)
                 .headers(headers -> headers
