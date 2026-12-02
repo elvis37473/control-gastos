@@ -238,7 +238,6 @@ La raíz del repositorio incluye `render.yaml`, un Blueprint que crea:
 - una aplicación web con Docker;
 - una base PostgreSQL administrada;
 - variables de conexión separadas;
-- un código de registro generado automáticamente;
 - comprobación de salud en `/actuator/health`.
 
 Para desplegar:

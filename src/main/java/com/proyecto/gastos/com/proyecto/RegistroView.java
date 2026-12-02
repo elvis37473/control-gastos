@@ -36,7 +36,6 @@ public class RegistroView extends VerticalLayout {
     private final PasswordField contrasena = new PasswordField("Contraseña");
     private final PasswordField confirmarContrasena = new PasswordField("Confirmar contraseña");
     private final EmailField correo = new EmailField();
-    private final TextField codigoInvitacion = new TextField();
     private final H2 titulo = new H2();
     private final Paragraph avisoDatos = new Paragraph();
     private final Button botonRegistrar = new Button();
@@ -86,8 +85,6 @@ public class RegistroView extends VerticalLayout {
         confirmarContrasena.setWidthFull();
         correo.setMaxLength(254);
         correo.setWidthFull();
-        codigoInvitacion.setMaxLength(100);
-        codigoInvitacion.setWidthFull();
         contrasena.addValueChangeListener(evento -> validarConfirmacionEnTiempoReal());
         confirmarContrasena.addValueChangeListener(evento -> validarConfirmacionEnTiempoReal());
 
@@ -95,7 +92,7 @@ public class RegistroView extends VerticalLayout {
         botonRegistrar.addClickListener(evento -> registrar());
         botonRegistrar.setWidthFull();
         FormLayout formulario = new FormLayout(
-                nombreUsuario, correo, codigoInvitacion,
+                nombreUsuario, correo,
                 contrasena, confirmarContrasena);
         formulario.addClassName("registro-formulario");
         formulario.setWidthFull();
@@ -207,7 +204,7 @@ public class RegistroView extends VerticalLayout {
         try {
             var usuario = registroService.registrar(nombre, clave,
                     selectorRegional.getLanguageCode(), selectorRegional.getCountryCode(),
-                    correo.getValue(), codigoInvitacion.getValue());
+                    correo.getValue());
             if (usuario.getEmail() == null) {
                 UI.getCurrent().getPage().setLocation("/login?registrado");
                 return;
@@ -257,12 +254,6 @@ public class RegistroView extends VerticalLayout {
         correo.setHelperText(ingles
                 ? "Verify it to use password recovery."
                 : "Verifícalo para poder recuperar tu contraseña.");
-        codigoInvitacion.setLabel(ingles
-                ? "Invitation code"
-                : "Código de invitación");
-        codigoInvitacion.setHelperText(ingles
-                ? "Required when public registration is invitation-only."
-                : "Obligatorio cuando el registro público es solo por invitación.");
         contrasena.setLabel(ingles ? "Password" : "Contraseña");
         contrasena.setHelperText(ingles
                 ? "Use at least 8 characters." : "Usa al menos 8 caracteres.");

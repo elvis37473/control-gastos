@@ -9,7 +9,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,22 +26,19 @@ public class RegistroService {
     private final InicializadorDatos inicializadorDatos;
     private final PasswordEncoder passwordEncoder;
     private final JdbcTemplate jdbcTemplate;
-    private final String codigoInvitacion;
 
     public RegistroService(UsuarioRepository usuarioRepository,
             MovimientoRepository movimientoRepository,
             PresupuestoRepository presupuestoRepository,
             InicializadorDatos inicializadorDatos,
             PasswordEncoder passwordEncoder,
-            JdbcTemplate jdbcTemplate,
-            @Value("${app.registration-code:}") String codigoInvitacion) {
+            JdbcTemplate jdbcTemplate) {
         this.usuarioRepository = usuarioRepository;
         this.movimientoRepository = movimientoRepository;
         this.presupuestoRepository = presupuestoRepository;
         this.inicializadorDatos = inicializadorDatos;
         this.passwordEncoder = passwordEncoder;
         this.jdbcTemplate = jdbcTemplate;
-        this.codigoInvitacion = codigoInvitacion;
     }
 
     @Transactional
@@ -59,18 +55,6 @@ public class RegistroService {
     @Transactional
     public Usuario registrar(String nombreUsuario, String contrasena,
             String idioma, String pais, String correo) {
-        return registrar(nombreUsuario, contrasena, idioma, pais, correo, null);
-    }
-
-    @Transactional
-    public Usuario registrar(String nombreUsuario, String contrasena,
-            String idioma, String pais, String correo, String codigoIntroducido) {
-        if (!codigoInvitacion.isBlank()
-                && (codigoIntroducido == null
-                        || !codigoInvitacion.equals(codigoIntroducido.strip()))) {
-            throw new IllegalArgumentException(
-                    "Necesitas un código de invitación válido");
-        }
         String nombreNormalizado = normalizarNombre(nombreUsuario);
         PoliticaContrasena.validar(contrasena);
         String idiomaValidado = validarIdioma(idioma);
