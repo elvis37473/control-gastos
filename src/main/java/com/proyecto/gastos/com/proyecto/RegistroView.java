@@ -118,14 +118,20 @@ public class RegistroView extends VerticalLayout {
                 .set("text-align", "center")
                 .set("align-self", "center")
                 .set("box-sizing", "border-box");
-        VerticalLayout acciones = new VerticalLayout(botonRegistrar, iniciarSesion);
+        VerticalLayout acciones = new VerticalLayout(botonRegistrar);
         acciones.setWidthFull();
         acciones.setMaxWidth("360px");
         acciones.setPadding(false);
         acciones.setSpacing(false);
-        acciones.getStyle()
-                .set("gap", "6px")
-                .set("margin-top", "2px");
+        acciones.getStyle().set("margin-top", "2px");
+        VerticalLayout enlacePrincipal = new VerticalLayout(iniciarSesion);
+        enlacePrincipal.setWidthFull();
+        enlacePrincipal.setPadding(false);
+        enlacePrincipal.setSpacing(false);
+        enlacePrincipal.setAlignItems(FlexComponent.Alignment.CENTER);
+        enlacePrincipal.getStyle()
+                .set("margin-top", "-8px")
+                .set("box-sizing", "border-box");
 
         avisoDatos.setWidthFull();
         avisoDatos.getStyle().set("max-width", "360px").set("margin", "0");
@@ -134,7 +140,7 @@ public class RegistroView extends VerticalLayout {
                 selectorRegional.getLanguageCode());
         tarjeta = new VerticalLayout(
                 marcaAutenticacion, selectorRegional, titulo, avisoDatos,
-                formulario, acciones);
+                formulario, acciones, enlacePrincipal);
         tarjeta.addClassName("panel-autenticacion");
         tarjeta.setWidthFull();
         tarjeta.setMaxWidth("460px");
