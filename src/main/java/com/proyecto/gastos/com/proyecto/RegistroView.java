@@ -101,6 +101,9 @@ public class RegistroView extends VerticalLayout {
 
         botonRegistrar.getStyle()
                 .set("margin", "0")
+                .set("width", "100%")
+                .set("height", "44px")
+                .set("min-height", "44px")
                 .set("box-sizing", "border-box");
         iniciarSesion.setHref("login");
         iniciarSesion.setText("Volver a iniciar sesión");
@@ -108,6 +111,10 @@ public class RegistroView extends VerticalLayout {
         iniciarSesion.getStyle()
                 .set("display", "block")
                 .set("width", "100%")
+                .set("min-height", "24px")
+                .set("line-height", "24px")
+                .set("padding", "0")
+                .set("margin", "0")
                 .set("text-align", "center")
                 .set("box-sizing", "border-box");
         VerticalLayout acciones = new VerticalLayout(botonRegistrar, iniciarSesion);
@@ -115,7 +122,9 @@ public class RegistroView extends VerticalLayout {
         acciones.setMaxWidth("360px");
         acciones.setPadding(false);
         acciones.setSpacing(false);
-        acciones.getStyle().set("gap", "12px");
+        acciones.getStyle()
+                .set("gap", "6px")
+                .set("margin-top", "2px");
 
         avisoDatos.setWidthFull();
         avisoDatos.getStyle().set("max-width", "360px").set("margin", "0");

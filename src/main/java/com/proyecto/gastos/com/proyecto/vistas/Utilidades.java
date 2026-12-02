@@ -91,6 +91,17 @@ public final class Utilidades {
             .registro-layout a {
                 box-sizing: border-box;
             }
+            .registro-layout vaadin-button {
+                height: 44px;
+                min-height: 44px;
+            }
+            .registro-layout .enlace-autenticacion {
+                min-height: 24px;
+                line-height: 24px;
+                margin: 0;
+                padding: 0;
+                text-align: center;
+            }
             @media (max-width: 520px) {
                 .registro-layout {
                     justify-content: flex-start;
