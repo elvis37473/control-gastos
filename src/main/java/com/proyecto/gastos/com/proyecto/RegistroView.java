@@ -124,11 +124,12 @@ public class RegistroView extends VerticalLayout {
         acciones.setPadding(false);
         acciones.setSpacing(false);
         acciones.getStyle().set("margin-top", "2px");
-        VerticalLayout enlacePrincipal = new VerticalLayout(iniciarSesion);
+        HorizontalLayout enlacePrincipal = new HorizontalLayout(iniciarSesion);
         enlacePrincipal.setWidthFull();
         enlacePrincipal.setMaxWidth("360px");
         enlacePrincipal.setPadding(false);
         enlacePrincipal.setSpacing(false);
+        enlacePrincipal.setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
         enlacePrincipal.setAlignItems(FlexComponent.Alignment.CENTER);
         enlacePrincipal.addClassName("enlace-iniciar-sesion");
         enlacePrincipal.getStyle()
