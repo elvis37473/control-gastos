@@ -9,7 +9,7 @@ Aplicación web para administrar ingresos y gastos, controlar presupuestos mensu
 
 ## Descripción
 
-Una persona puede registrar sus ingresos y gastos, definir presupuestos mensuales por categoría y consultar alertas cuando el gasto supera ciertos límites. Los datos se guardan en archivos de texto (`.txt`), sin base de datos.
+Una persona puede registrar sus ingresos y gastos, definir presupuestos mensuales por categoría y consultar alertas cuando el gasto supera ciertos límites. Los movimientos y presupuestos se guardan en PostgreSQL.
 
 ## Funcionalidades
 
@@ -26,7 +26,9 @@ Una persona puede registrar sus ingresos y gastos, definir presupuestos mensuale
 - Spring Boot 4.1.2
 - Vaadin 25.3.5 (Flow)
 - Maven
-- Archivos de texto `.txt` para guardar los datos
+- PostgreSQL para persistir movimientos y presupuestos
+- Spring Data JPA y Flyway para el acceso y las migraciones de la base de datos
+- Spring Security con BCrypt para autenticar cuentas
 
 ## Componentes de Vaadin investigados
 
@@ -39,8 +41,35 @@ Una persona puede registrar sus ingresos y gastos, definir presupuestos mensuale
 ## Requisitos previos
 
 - Java 21 o superior
+- PostgreSQL 18 local
 - Conexión a internet la primera vez para descargar Maven y las dependencias
 - Se puede usar el Maven Wrapper incluido, sin instalar Maven por separado
+
+## PostgreSQL para desarrollo
+
+La aplicación se conecta por defecto a `localhost:5432/control_gastos` con el usuario
+`control_gastos`. Crea el usuario y la base de datos desde `psql`, conectándote como
+`postgres`:
+
+```sql
+CREATE ROLE control_gastos LOGIN;
+\password control_gastos
+CREATE DATABASE control_gastos OWNER control_gastos;
+```
+
+`\password` solicita la contraseña sin incluirla en el comando. No guardes esa contraseña
+en el repositorio. En PowerShell, establece `DB_PASSWORD` para la sesión actual antes de
+ejecutar pruebas o iniciar la aplicación:
+
+```powershell
+$credential = Get-Credential -UserName control_gastos
+$env:DB_PASSWORD = $credential.GetNetworkCredential().Password
+```
+
+También puedes definir `DB_URL` y `DB_USERNAME` si tu configuración local usa otros valores.
+Al iniciar, Flyway aplica las migraciones pendientes. La primera cuenta registrada se hace
+propietaria de los registros existentes; cada cuenta posterior recibe sus propios datos de
+ejemplo. Registra tu cuenta inicial mientras la aplicación solo esté disponible localmente.
 
 ## Cómo ejecutar
 
@@ -65,21 +94,13 @@ En macOS o Linux, usa:
 
 Luego abre <http://localhost:8080>. La primera ejecución puede tardar mientras Maven descarga los componentes necesarios. Para detener la aplicación, pulsa `Ctrl+C` en la terminal. Si el puerto 8080 está ocupado, cambia `server.port` en `src/main/resources/application.properties`.
 
-## Datos de ejemplo
+## Cuentas y datos
 
-Al iniciar, la aplicación crea `datos/movimientos.txt` y `datos/presupuestos.txt` solo si esos archivos no existen. Los ejemplos abarcan los últimos seis meses, incluido el mes actual. Los datos existentes se conservan al reiniciar.
-
-Para volver a generar los datos de ejemplo, detén la aplicación, elimina la carpeta `datos/` y vuelve a iniciarla. `datos-ejemplo/` contiene archivos de referencia y la aplicación no los lee ni modifica.
-
-Los archivos usan campos separados por `|`:
-
-```text
-movimientos.txt:   id|TIPO|valor|fecha|categoría|descripción
-                   1|INGRESO|3000000.00|2026-11-01|Salario|Pago mensual
-
-presupuestos.txt:  mes|categoría|valor
-                   2026-11|Alimentación|700000.00
-```
+El inicio de sesión usa un nombre de usuario (3–30 caracteres) y una contraseña de al menos
+8 caracteres, almacenada con BCrypt. La primera cuenta registrada hereda los movimientos y
+presupuestos existentes en la base. Cada cuenta nueva recibe sus propios datos de ejemplo para
+los últimos seis meses. Las pantallas solo consultan y modifican los registros de la cuenta
+autenticada. Los archivos antiguos de `datos-ejemplo/` son solo referencias y no se importan.
 
 ## Manual de uso
 
@@ -147,7 +168,9 @@ En macOS o Linux:
 ./mvnw clean test
 ```
 
-Las pruebas existentes cubren el arranque de la aplicación, modelos, utilidades, persistencia y generación de datos.
+Las pruebas cubren el arranque con PostgreSQL, persistencia JPA, aislamiento entre cuentas,
+modelos, utilidades y generación de datos de ejemplo. La base configurada debe estar disponible
+y las variables de entorno deben estar definidas al ejecutar la suite.
 
 ## Estructura del proyecto
 
@@ -155,7 +178,6 @@ Las pruebas existentes cubren el arranque de la aplicación, modelos, utilidades
 control-gastos/
 ├── pom.xml
 ├── mvnw, mvnw.cmd
-├── datos/                  (se crea al ejecutar; no se sube a GitHub)
 ├── datos-ejemplo/          (archivos de referencia)
 ├── exportaciones/          (copias de reportes exportados)
 ├── image.png               (captura de Movimientos)
@@ -163,22 +185,32 @@ control-gastos/
 ├── image-2.png             (captura de Reportes)
 ├── image-3.png             (captura de Análisis)
 └── src/
-    ├── main/java/com/proyecto/gastos/com/proyecto/
-    │   ├── Application.java
-    │   ├── MainLayout.java
-    │   ├── MovimientosView.java
-    │   ├── PresupuestosView.java
-    │   ├── ReportesView.java
-    │   ├── AnalisisView.java
-    │   ├── archivos/GestorArchivos.java
-    │   ├── modelo/Movimiento.java
-    │   ├── modelo/Presupuesto.java
-    │   └── vistas/
-    │       ├── Tarjeta.java
-    │       └── Utilidades.java
+    ├── main/
+    │   ├── java/com/proyecto/gastos/com/proyecto/
+    │   │   ├── Application.java
+    │   │   ├── MainLayout.java
+    │   │   ├── LoginView.java
+    │   │   ├── RegistroView.java
+    │   │   ├── MovimientosView.java
+    │   │   ├── PresupuestosView.java
+    │   │   ├── ReportesView.java
+    │   │   ├── AnalisisView.java
+    │   │   ├── archivos/GestorArchivos.java (exportación de reportes)
+    │   │   ├── modelo/
+    │   │   ├── repositorio/
+    │   │   ├── inicializacion/
+    │   │   ├── servicio/
+    │   │   ├── configuracion/SecurityConfiguration.java
+    │   │   └── vistas/
+    │   └── resources/
+    │       ├── application.properties
+    │       └── db/migration/
+    │           ├── V1__esquema_inicial.sql
+    │           └── V2__usuarios_y_ownership.sql
     └── test/java/com/proyecto/gastos/com/proyecto/
         ├── ApplicationTests.java
         ├── archivos/GestorArchivosTest.java
+        ├── inicializacion/DatosDeEjemploTest.java
         ├── modelo/ModelosTest.java
         └── vistas/UtilidadesTest.java
 ```
@@ -186,12 +218,55 @@ control-gastos/
 ## Manejo de errores y validaciones
 
 - Los formularios validan los campos antes de guardar y muestran los errores en la interfaz.
-- Los modelos vuelven a validar los datos antes de escribirlos.
-- Las líneas dañadas de los archivos `.txt` se informan en la consola y se omiten al cargar los registros.
-- Los errores al cargar o guardar se notifican en la interfaz cuando ocurren en una pantalla.
+- Los modelos validan los datos antes de persistirlos; PostgreSQL aplica además las restricciones de la migración.
+- Las consultas de movimientos y presupuestos se limitan a la cuenta autenticada.
+- Los errores al guardar o eliminar registros se notifican en la interfaz.
 
 ## Limitaciones
 
-- No hay usuarios ni inicio de sesión; la aplicación está pensada para uso individual.
-- Los datos se almacenan en archivos de texto, adecuados para un proyecto pequeño.
+- La primera cuenta registrada recibe los datos existentes. No expongas el registro públicamente antes de crear esa cuenta.
+- Los datos se almacenan en una base PostgreSQL local; los archivos `.txt` antiguos no se importan automáticamente.
 - La aplicación se ejecuta mediante la configuración de desarrollo de Spring Boot.
+
+## Preparación para producción
+El proyecto incluye un `Dockerfile` multietapa con Java 21.
+
+### Publicación en Render
+
+La raíz del repositorio incluye `render.yaml`, un Blueprint que crea:
+
+- una aplicación web con Docker;
+- una base PostgreSQL administrada;
+- variables de conexión separadas;
+- un código de registro generado automáticamente;
+- comprobación de salud en `/actuator/health`.
+
+Para desplegar:
+
+1. Crea una cuenta en Render.
+2. Conecta el repositorio de GitHub.
+3. Selecciona **Blueprint** y usa `render.yaml`.
+4. Confirma la creación de la aplicación y la base de datos.
+5. Cuando exista el dominio definitivo, reemplaza `APP_BASE_URL` por la URL HTTPS asignada.
+6. Para recuperar contraseñas por correo, configura `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` y `MAIL_FROM`.
+
+Variables mínimas para ejecutar el contenedor:
+
+- `DB_URL`: URL JDBC de PostgreSQL, por ejemplo `jdbc:postgresql://host:5432/control_gastos`
+- `DB_USERNAME`: usuario de la base de datos
+- `DB_PASSWORD`: contraseña de la base de datos
+- `APP_BASE_URL`: URL pública HTTPS usada en los enlaces de correo
+- `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`: configuración SMTP
+- `MAIL_FROM`: remitente de los correos
+
+Ejemplo local de imagen:
+
+```powershell
+docker build -t control-gastos .
+docker run --rm -p 8080:8080 `
+  -e DB_URL="jdbc:postgresql://host.docker.internal:5432/control_gastos" `
+  -e DB_USERNAME="control_gastos" `
+  -e DB_PASSWORD="tu-contraseña" `
+  -e APP_BASE_URL="http://localhost:8080" `
+  control-gastos
+```

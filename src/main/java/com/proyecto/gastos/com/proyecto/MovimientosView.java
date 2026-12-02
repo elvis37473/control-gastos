@@ -1,8 +1,12 @@
 package com.proyecto.gastos.com.proyecto;
 
-import com.proyecto.gastos.com.proyecto.archivos.GestorArchivos;
 import com.proyecto.gastos.com.proyecto.modelo.Movimiento;
 import com.proyecto.gastos.com.proyecto.modelo.Presupuesto;
+import com.proyecto.gastos.com.proyecto.modelo.Usuario;
+import com.proyecto.gastos.com.proyecto.repositorio.MovimientoRepository;
+import com.proyecto.gastos.com.proyecto.repositorio.PresupuestoRepository;
+import com.proyecto.gastos.com.proyecto.servicio.UsuarioActualService;
+import com.proyecto.gastos.com.proyecto.servicio.CategoriaService;
 import com.proyecto.gastos.com.proyecto.vistas.Tarjeta;
 import com.proyecto.gastos.com.proyecto.vistas.Utilidades;
 import com.vaadin.flow.component.button.Button;
@@ -29,27 +33,34 @@ import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.VaadinSession;
-import java.io.IOException;
+import jakarta.annotation.security.PermitAll;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.dao.DataAccessException;
 
 @Route(value = "", layout = MainLayout.class)
 @PageTitle("Movimientos | Control de Gastos")
+@PermitAll
 public class MovimientosView extends VerticalLayout {
 
-    private final GestorArchivos gestor;
+    private final MovimientoRepository movimientoRepository;
+    private final PresupuestoRepository presupuestoRepository;
+    private final CategoriaService categoriaService;
+    private final Usuario usuarioActual;
     private List<Movimiento> movimientos = new ArrayList<>();
     private List<Presupuesto> presupuestos = new ArrayList<>();
 
     private final Grid<Movimiento> tabla = new Grid<>();
-    private final TextField campoBusqueda = new TextField("Buscar");
+    private final TextField campoBusqueda = new TextField(
+            Utilidades.texto("Buscar", "Search"));
     private final Select<String> filtroTipo = new Select<>();
-    private final ComboBox<YearMonth> filtroMes = new ComboBox<>("Mes");
-    private final ComboBox<String> filtroCategoria = new ComboBox<>("Categoría");
+    private final ComboBox<YearMonth> filtroMes = new ComboBox<>(Utilidades.texto("Mes", "Month"));
+    private final ComboBox<String> filtroCategoria =
+            new ComboBox<>(Utilidades.texto("Categoría", "Category"));
     private final Span resumen = new Span();
 
     private final Span valorIngresos = new Span();
@@ -63,25 +74,29 @@ public class MovimientosView extends VerticalLayout {
 
     private final Dialog formulario = new Dialog();
     private final Select<String> campoTipo = new Select<>();
-    private final NumberField campoValor = new NumberField("Valor");
-    private final DatePicker campoFecha = new DatePicker("Fecha");
-    private final ComboBox<String> campoCategoria = new ComboBox<>("Categoría");
-    private final TextField campoDescripcion = new TextField("Descripción");
+    private final NumberField campoValor = new NumberField(Utilidades.texto("Valor", "Amount"));
+    private final DatePicker campoFecha = new DatePicker(Utilidades.texto("Fecha", "Date"));
+    private final ComboBox<String> campoCategoria =
+            new ComboBox<>(Utilidades.texto("Categoría", "Category"));
+    private final TextField campoDescripcion =
+            new TextField(Utilidades.texto("Descripción", "Description"));
 
     private Movimiento movimientoEnEdicion;
 
-    public MovimientosView(GestorArchivos gestor) {
-        this.gestor = gestor;
+    public MovimientosView(MovimientoRepository movimientoRepository,
+            PresupuestoRepository presupuestoRepository,
+            CategoriaService categoriaService,
+            UsuarioActualService usuarioActualService) {
+        this.movimientoRepository = movimientoRepository;
+        this.presupuestoRepository = presupuestoRepository;
+        this.categoriaService = categoriaService;
+        this.usuarioActual = usuarioActualService.obtener();
         setSizeFull();
         setPadding(true);
         getStyle().set("background-color", Utilidades.FONDO);
 
-        try {
-            movimientos = gestor.cargarMovimientos();
-            presupuestos = gestor.cargarPresupuestos();
-        } catch (IOException e) {
-            Utilidades.mostrarError("No se pudieron cargar los movimientos: " + e.getMessage());
-        }
+        movimientos = movimientoRepository.findAllByUsuario_Id(usuarioActual.getId());
+        presupuestos = presupuestoRepository.findAllByUsuario_Id(usuarioActual.getId());
 
         configurarTabla();
         configurarFormulario();
@@ -104,19 +119,23 @@ public class MovimientosView extends VerticalLayout {
     }
 
     private HorizontalLayout crearEncabezado() {
-        H2 titulo = new H2("Movimientos");
+        H2 titulo = new H2(Utilidades.texto("Movimientos", "Transactions"));
         titulo.getStyle()
                 .set("margin", "0")
                 .set("color", Utilidades.TEXTO);
 
-        Paragraph subtitulo = new Paragraph("Registra y consulta tus ingresos y gastos.");
+        Paragraph subtitulo = new Paragraph(Utilidades.texto(
+                "Registra y consulta tus ingresos y gastos.",
+                "Record and review your income and expenses."));
         subtitulo.getStyle()
                 .set("margin", "4px 0 0")
                 .set("color", Utilidades.TEXTO_SUAVE);
 
-        Button botonNuevo = new Button("Nuevo movimiento", VaadinIcon.PLUS.create());
+        Button botonNuevo = new Button(
+                Utilidades.texto("Nuevo movimiento", "New transaction"), VaadinIcon.PLUS.create());
         Utilidades.estiloPrincipal(botonNuevo);
-        Utilidades.aplicarTooltip(botonNuevo, "Registra un ingreso o un gasto");
+        Utilidades.aplicarTooltip(botonNuevo,
+                Utilidades.texto("Registra un ingreso o un gasto", "Record income or an expense"));
         botonNuevo.addClickListener(evento -> abrirFormulario(null));
 
         HorizontalLayout encabezado =
@@ -130,16 +149,24 @@ public class MovimientosView extends VerticalLayout {
 
     private Div crearTarjetasResumen() {
         Div tarjetas = new Div(
-                Utilidades.crearTarjetaEstadistica(VaadinIcon.ARROW_UP, "Total de ingresos",
+                Utilidades.crearTarjetaEstadistica(VaadinIcon.ARROW_UP,
+                        Utilidades.texto("Total de ingresos", "Total income"),
                         valorIngresos, "#16a34a",
-                        "Suma de los ingresos que se ven con los filtros actuales"),
-                Utilidades.crearTarjetaEstadistica(VaadinIcon.ARROW_DOWN, "Total de gastos",
+                        Utilidades.texto("Suma de los ingresos que se ven con los filtros actuales",
+                                "Income shown with the current filters")),
+                Utilidades.crearTarjetaEstadistica(VaadinIcon.ARROW_DOWN,
+                        Utilidades.texto("Total de gastos", "Total expenses"),
                         valorGastos, "#dc2626",
-                        "Suma de los gastos que se ven con los filtros actuales"),
-                Utilidades.crearTarjetaEstadistica(VaadinIcon.WALLET, "Balance disponible",
-                        valorSaldo, "#2563eb", "Ingresos menos gastos"),
-                Utilidades.crearTarjetaEstadistica(VaadinIcon.LIST, "Movimientos",
-                        valorCantidad, "#7c3aed", "Cantidad de movimientos que se ven en la tabla"));
+                        Utilidades.texto("Suma de los gastos que se ven con los filtros actuales",
+                                "Expenses shown with the current filters")),
+                Utilidades.crearTarjetaEstadistica(VaadinIcon.WALLET,
+                        Utilidades.texto("Balance disponible", "Available balance"),
+                        valorSaldo, "#2563eb", Utilidades.texto("Ingresos menos gastos", "Income minus expenses")),
+                Utilidades.crearTarjetaEstadistica(VaadinIcon.LIST,
+                        Utilidades.texto("Movimientos", "Transactions"),
+                        valorCantidad, "#7c3aed",
+                        Utilidades.texto("Cantidad de movimientos que se ven en la tabla",
+                                "Number of transactions shown in the table")));
         tarjetas.setWidthFull();
         tarjetas.getStyle()
                 .set("display", "grid")
@@ -149,9 +176,12 @@ public class MovimientosView extends VerticalLayout {
     }
 
     private HorizontalLayout crearBarraFiltros() {
-        Button botonLimpiar = new Button("Limpiar filtros", VaadinIcon.CLOSE_SMALL.create());
+        Button botonLimpiar = new Button(
+                Utilidades.texto("Limpiar filtros", "Clear filters"), VaadinIcon.CLOSE_SMALL.create());
         botonLimpiar.getStyle().set("background-color", "transparent");
-        Utilidades.aplicarTooltip(botonLimpiar, "Quita la búsqueda y todos los filtros");
+        Utilidades.aplicarTooltip(botonLimpiar,
+                Utilidades.texto("Quita la búsqueda y todos los filtros",
+                        "Clear the search and all filters"));
         botonLimpiar.addClickListener(evento -> limpiarFiltros());
 
         HorizontalLayout barra = new HorizontalLayout(
@@ -185,7 +215,9 @@ public class MovimientosView extends VerticalLayout {
                 .set("color", Utilidades.TEXTO);
         detalleVacio.getStyle().set("color", Utilidades.TEXTO_SUAVE);
 
-        Button botonLimpiar = new Button("Limpiar filtros", evento -> limpiarFiltros());
+        Button botonLimpiar = new Button(
+                Utilidades.texto("Limpiar filtros", "Clear filters"),
+                evento -> limpiarFiltros());
 
         estadoVacio.add(icono, tituloVacio, detalleVacio, botonLimpiar);
         estadoVacio.getStyle()
@@ -200,25 +232,25 @@ public class MovimientosView extends VerticalLayout {
 
     private void configurarTabla() {
         tabla.addComponentColumn(movimiento -> Utilidades.crearEtiquetaTipo(movimiento.getTipo()))
-                .setHeader("Tipo")
+                .setHeader(Utilidades.texto("Tipo", "Type"))
                 .setAutoWidth(true)
                 .setFlexGrow(0);
-        tabla.addColumn(movimiento -> movimiento.getFecha().format(Utilidades.FORMATO_FECHA))
-                .setHeader("Fecha")
+        tabla.addColumn(movimiento -> Utilidades.formatoFecha(movimiento.getFecha()))
+                .setHeader(Utilidades.texto("Fecha", "Date"))
                 .setAutoWidth(true);
-        tabla.addColumn(Movimiento::getCategoria)
-                .setHeader("Categoría")
+        tabla.addColumn(movimiento -> Utilidades.nombreCategoria(movimiento.getCategoria()))
+                .setHeader(Utilidades.texto("Categoría", "Category"))
                 .setAutoWidth(true);
         tabla.addColumn(Movimiento::getDescripcion)
-                .setHeader("Descripción")
+                .setHeader(Utilidades.texto("Descripción", "Description"))
                 .setAutoWidth(true)
                 .setFlexGrow(1);
         tabla.addColumn(movimiento -> Utilidades.formatoDinero(movimiento.getValor()))
-                .setHeader("Valor")
+                .setHeader(Utilidades.texto("Valor", "Amount"))
                 .setAutoWidth(true)
                 .setTextAlign(ColumnTextAlign.END);
         tabla.addComponentColumn(this::crearBotonesAcciones)
-                .setHeader("Acciones")
+                .setHeader(Utilidades.texto("Acciones", "Actions"))
                 .setAutoWidth(true)
                 .setFlexGrow(0);
         tabla.setWidthFull();
@@ -228,13 +260,15 @@ public class MovimientosView extends VerticalLayout {
 
     private HorizontalLayout crearBotonesAcciones(Movimiento movimiento) {
         Button botonEditar =
-                Utilidades.crearBotonIcono(VaadinIcon.EDIT.create(), "Editar movimiento");
+                Utilidades.crearBotonIcono(VaadinIcon.EDIT.create(),
+                        Utilidades.texto("Editar movimiento", "Edit transaction"));
         botonEditar.addClickListener(evento -> abrirFormulario(movimiento));
 
         Icon iconoBorrar = VaadinIcon.TRASH.create();
         iconoBorrar.getStyle().set("color", "#dc2626");
         Button botonEliminar =
-                Utilidades.crearBotonIcono(iconoBorrar, "Eliminar movimiento");
+                Utilidades.crearBotonIcono(iconoBorrar,
+                        Utilidades.texto("Eliminar movimiento", "Delete transaction"));
         botonEliminar.addClickListener(evento -> confirmarEliminacion(movimiento));
 
         HorizontalLayout acciones = new HorizontalLayout(botonEditar, botonEliminar);
@@ -243,28 +277,34 @@ public class MovimientosView extends VerticalLayout {
     }
 
     private void configurarFiltros() {
-        campoBusqueda.setPlaceholder("Descripción, categoría, valor o fecha...");
+        campoBusqueda.setPlaceholder(Utilidades.texto(
+                "Descripción, categoría, valor o fecha...",
+                "Description, category, amount, or date..."));
         campoBusqueda.setPrefixComponent(VaadinIcon.SEARCH.create());
         campoBusqueda.setClearButtonVisible(true);
         campoBusqueda.setValueChangeMode(ValueChangeMode.EAGER);
         campoBusqueda.addValueChangeListener(evento -> aplicarFiltros());
 
-        filtroTipo.setLabel("Tipo");
+        filtroTipo.setLabel(Utilidades.texto("Tipo", "Type"));
         filtroTipo.setItems(Movimiento.INGRESO, Movimiento.GASTO);
         filtroTipo.setItemLabelGenerator(Utilidades::nombreTipo);
         filtroTipo.setEmptySelectionAllowed(true);
-        filtroTipo.setEmptySelectionCaption("Todos");
+        filtroTipo.setEmptySelectionCaption(Utilidades.texto("Todos", "All"));
         filtroTipo.addValueChangeListener(evento -> aplicarFiltros());
 
         filtroMes.setItemLabelGenerator(Utilidades::nombreMes);
-        filtroMes.setPlaceholder("Todos");
+        filtroMes.setPlaceholder(Utilidades.texto("Todos", "All"));
         filtroMes.setClearButtonVisible(true);
         filtroMes.addValueChangeListener(evento -> aplicarFiltros());
 
         List<String> categorias = new ArrayList<>(Movimiento.CATEGORIAS_GASTO);
         categorias.addAll(Movimiento.CATEGORIAS_INGRESO);
+        categorias.addAll(categoriaService.obtenerPersonalizadas(usuarioActual.getId()).stream()
+                .map(categoria -> categoria.getNombre())
+                .toList());
         filtroCategoria.setItems(categorias);
-        filtroCategoria.setPlaceholder("Todas");
+        filtroCategoria.setPlaceholder(Utilidades.texto("Todas", "All"));
+        filtroCategoria.setItemLabelGenerator(Utilidades::nombreCategoria);
         filtroCategoria.setClearButtonVisible(true);
         filtroCategoria.addValueChangeListener(evento -> aplicarFiltros());
     }
@@ -324,20 +364,26 @@ public class MovimientosView extends VerticalLayout {
         valorSaldo.setText(Utilidades.formatoDinero(saldo));
         valorSaldo.getStyle().set("color", saldo >= 0 ? "#166534" : "#991b1b");
         valorCantidad.setText(String.valueOf(filtrados.size()));
-        resumen.setText(filtrados.size() == 1
-                ? "1 movimiento"
-                : filtrados.size() + " movimientos");
+        resumen.setText(Utilidades.estaEnIngles()
+                ? (filtrados.size() == 1 ? "1 transaction" : filtrados.size() + " transactions")
+                : (filtrados.size() == 1 ? "1 movimiento" : filtrados.size() + " movimientos"));
 
         boolean vacio = filtrados.isEmpty();
         tabla.setVisible(!vacio);
         estadoVacio.setVisible(vacio);
         if (vacio) {
             if (movimientos.isEmpty()) {
-                tituloVacio.setText("Todavía no tienes movimientos");
-                detalleVacio.setText("Pulsa “Nuevo movimiento” para registrar el primero.");
+                tituloVacio.setText(Utilidades.texto(
+                        "Todavía no tienes movimientos", "You don't have any transactions yet"));
+                detalleVacio.setText(Utilidades.texto(
+                        "Pulsa “Nuevo movimiento” para registrar el primero.",
+                        "Select “New transaction” to record your first one."));
             } else {
-                tituloVacio.setText("No encontramos movimientos");
-                detalleVacio.setText("Prueba con otra búsqueda o quita algún filtro.");
+                tituloVacio.setText(Utilidades.texto(
+                        "No encontramos movimientos", "No transactions found"));
+                detalleVacio.setText(Utilidades.texto(
+                        "Prueba con otra búsqueda o quita algún filtro.",
+                        "Try a different search or remove a filter."));
             }
         }
     }
@@ -361,27 +407,29 @@ public class MovimientosView extends VerticalLayout {
 
         String contenido = (movimiento.getDescripcion() + " "
                 + movimiento.getCategoria() + " "
+                + Utilidades.nombreCategoria(movimiento.getCategoria()) + " "
                 + Utilidades.formatoDinero(movimiento.getValor()) + " "
                 + movimiento.getFecha() + " "
-                + movimiento.getFecha().format(Utilidades.FORMATO_FECHA))
+                + Utilidades.formatoFecha(movimiento.getFecha()))
                 .toLowerCase(Locale.ROOT);
         return contenido.contains(texto);
     }
 
     private void configurarFormulario() {
-        campoTipo.setLabel("Tipo");
+        campoTipo.setLabel(Utilidades.texto("Tipo", "Type"));
         campoTipo.setItems(Movimiento.INGRESO, Movimiento.GASTO);
         campoTipo.setItemLabelGenerator(Utilidades::nombreTipo);
         campoTipo.addValueChangeListener(evento -> actualizarCategoriasDelFormulario());
 
-        campoValor.setPrefixComponent(new Span("$"));
+        campoValor.setPrefixComponent(new Span(Utilidades.simboloMoneda()));
         campoValor.setMin(0);
         campoValor.setPlaceholder("0");
-        campoFecha.setLocale(Locale.forLanguageTag("es-CO"));
-        campoCategoria.setPlaceholder("Elige una categoría");
-        campoDescripcion.setPlaceholder("Ej.: Mercado del mes");
+        campoFecha.setLocale(Utilidades.localeActual());
+        campoCategoria.setPlaceholder(Utilidades.texto("Elige una categoría", "Choose a category"));
+        campoCategoria.setItemLabelGenerator(Utilidades::nombreCategoria);
+        campoDescripcion.setPlaceholder(Utilidades.texto("Ej.: Mercado del mes", "E.g. groceries"));
         campoDescripcion.setMaxLength(60);
-        campoDescripcion.setHelperText("Máximo 60 caracteres");
+        campoDescripcion.setHelperText(Utilidades.texto("Máximo 60 caracteres", "Up to 60 characters"));
 
         FormLayout disposicion = new FormLayout(
                 campoTipo, campoValor, campoFecha, campoCategoria, campoDescripcion);
@@ -394,17 +442,21 @@ public class MovimientosView extends VerticalLayout {
         formulario.setWidth("520px");
         formulario.setMaxWidth("95vw");
 
-        Button botonCancelar = new Button("Cancelar", evento -> formulario.close());
-        Button botonGuardar = new Button("Guardar", evento -> guardarMovimiento());
+        Button botonCancelar = new Button(
+                Utilidades.texto("Cancelar", "Cancel"), evento -> formulario.close());
+        Button botonGuardar = new Button(
+                Utilidades.texto("Guardar", "Save"), evento -> guardarMovimiento());
         Utilidades.estiloPrincipal(botonGuardar);
         formulario.getFooter().add(botonCancelar, botonGuardar);
     }
 
     private void actualizarCategoriasDelFormulario() {
         if (Movimiento.INGRESO.equals(campoTipo.getValue())) {
-            campoCategoria.setItems(Movimiento.CATEGORIAS_INGRESO);
+            campoCategoria.setItems(categoriaService.obtenerCategorias(
+                    usuarioActual.getId(), Movimiento.INGRESO));
         } else {
-            campoCategoria.setItems(Movimiento.CATEGORIAS_GASTO);
+            campoCategoria.setItems(categoriaService.obtenerCategorias(
+                    usuarioActual.getId(), Movimiento.GASTO));
         }
         campoCategoria.clear();
     }
@@ -414,14 +466,14 @@ public class MovimientosView extends VerticalLayout {
         limpiarErrores();
 
         if (movimiento == null) {
-            formulario.setHeaderTitle("Nuevo movimiento");
+            formulario.setHeaderTitle(Utilidades.texto("Nuevo movimiento", "New transaction"));
             campoTipo.setValue(Movimiento.GASTO);
             campoValor.clear();
             campoFecha.setValue(LocalDate.now());
             campoCategoria.clear();
             campoDescripcion.clear();
         } else {
-            formulario.setHeaderTitle("Editar movimiento");
+            formulario.setHeaderTitle(Utilidades.texto("Editar movimiento", "Edit transaction"));
             campoTipo.setValue(movimiento.getTipo());
             campoValor.setValue(movimiento.getValor());
             campoFecha.setValue(movimiento.getFecha());
@@ -445,30 +497,35 @@ public class MovimientosView extends VerticalLayout {
 
         if (campoTipo.getValue() == null) {
             campoTipo.setInvalid(true);
-            campoTipo.setErrorMessage("Elige el tipo de movimiento");
+            campoTipo.setErrorMessage(Utilidades.texto(
+                    "Elige el tipo de movimiento", "Choose a transaction type"));
             valido = false;
         }
         if (campoValor.getValue() == null || !Double.isFinite(campoValor.getValue())
                 || campoValor.getValue() <= 0) {
             campoValor.setInvalid(true);
-            campoValor.setErrorMessage("Escribe un valor mayor que cero");
+            campoValor.setErrorMessage(Utilidades.texto(
+                    "Escribe un valor mayor que cero", "Enter an amount greater than zero"));
             valido = false;
         }
         if (campoFecha.getValue() == null) {
             campoFecha.setInvalid(true);
-            campoFecha.setErrorMessage("Elige la fecha");
+            campoFecha.setErrorMessage(Utilidades.texto("Elige la fecha", "Choose a date"));
             valido = false;
         }
         if (campoCategoria.getValue() == null || campoCategoria.getValue().isBlank()) {
             campoCategoria.setInvalid(true);
-            campoCategoria.setErrorMessage("Elige una categoría");
+            campoCategoria.setErrorMessage(Utilidades.texto(
+                    "Elige una categoría", "Choose a category"));
             valido = false;
         }
         if (campoDescripcion.getValue() == null
                 || campoDescripcion.getValue().isBlank()
                 || campoDescripcion.getValue().length() > 60) {
             campoDescripcion.setInvalid(true);
-            campoDescripcion.setErrorMessage("Escribe una descripción de hasta 60 caracteres");
+            campoDescripcion.setErrorMessage(Utilidades.texto(
+                    "Escribe una descripción de hasta 60 caracteres",
+                    "Enter a description of up to 60 characters"));
             valido = false;
         }
         return valido;
@@ -476,17 +533,19 @@ public class MovimientosView extends VerticalLayout {
 
     private void guardarMovimiento() {
         if (!formularioEsValido()) {
-            Utilidades.mostrarError("Revisa los campos marcados en rojo");
+            Utilidades.mostrarError(Utilidades.texto(
+                    "Revisa los campos marcados en rojo", "Check the fields marked in red"));
             return;
         }
 
         boolean esNuevo = movimientoEnEdicion == null;
-        int id = esNuevo
-                ? gestor.siguienteIdMovimiento(movimientos)
-                : movimientoEnEdicion.getId();
-        Movimiento movimientoNuevo = new Movimiento(id, campoTipo.getValue(),
-                campoValor.getValue(), campoFecha.getValue(),
-                campoCategoria.getValue(), campoDescripcion.getValue().trim());
+        Movimiento movimientoNuevo = esNuevo
+                ? new Movimiento(campoTipo.getValue(), campoValor.getValue(), campoFecha.getValue(),
+                        campoCategoria.getValue(), campoDescripcion.getValue().trim())
+                : new Movimiento(movimientoEnEdicion.getId(), campoTipo.getValue(),
+                        campoValor.getValue(), campoFecha.getValue(),
+                        campoCategoria.getValue(), campoDescripcion.getValue().trim());
+        movimientoNuevo.setUsuario(usuarioActual);
 
         try {
             movimientoNuevo.validar();
@@ -495,30 +554,30 @@ public class MovimientosView extends VerticalLayout {
             return;
         }
 
-        List<Movimiento> originales = new ArrayList<>(movimientos);
-        if (esNuevo) {
-            movimientos.add(movimientoNuevo);
-        } else {
-            int posicion = movimientos.indexOf(movimientoEnEdicion);
-            if (posicion < 0) {
-                Utilidades.mostrarError("El movimiento ya no está disponible. Recarga la página.");
-                return;
-            }
-            movimientos.set(posicion, movimientoNuevo);
+        if (!esNuevo && movimientoRepository.findByIdAndUsuario_Id(
+                movimientoEnEdicion.getId(), usuarioActual.getId()).isEmpty()) {
+            Utilidades.mostrarError(Utilidades.texto(
+                    "El movimiento ya no está disponible. Recarga la página.",
+                    "This transaction is no longer available. Reload the page."));
+            return;
         }
 
         try {
-            gestor.guardarMovimientos(movimientos);
+            movimientoRepository.save(movimientoNuevo);
+            movimientos = movimientoRepository.findAllByUsuario_Id(usuarioActual.getId());
+            presupuestos = presupuestoRepository.findAllByUsuario_Id(usuarioActual.getId());
             formulario.close();
             actualizarMeses();
             aplicarFiltros();
-            Utilidades.mostrarExito(
-                    esNuevo ? "Movimiento registrado" : "Movimiento actualizado");
+            Utilidades.mostrarExito(esNuevo
+                    ? Utilidades.texto("Movimiento registrado", "Transaction added")
+                    : Utilidades.texto("Movimiento actualizado", "Transaction updated"));
             comprobarAlertaPresupuesto(movimientoNuevo);
-        } catch (IOException | IllegalArgumentException e) {
-            movimientos = originales;
+        } catch (DataAccessException | IllegalArgumentException e) {
             aplicarFiltros();
-            Utilidades.mostrarError("No se pudo guardar el movimiento: " + e.getMessage());
+            Utilidades.mostrarError(Utilidades.texto(
+                    "No se pudo guardar el movimiento en la base de datos: ",
+                    "Could not save the transaction to the database: ") + e.getMessage());
         }
     }
 
@@ -539,46 +598,60 @@ public class MovimientosView extends VerticalLayout {
         double porcentaje = presupuesto.calcularPorcentaje(gastado);
         String estado = Presupuesto.obtenerEstado(porcentaje);
         if (Presupuesto.ALERTA.equals(estado)) {
-            Utilidades.mostrarAdvertencia("¡Alerta! Este gasto lleva a "
+            Utilidades.mostrarAdvertencia(Utilidades.texto(
+                    "¡Alerta! Este gasto lleva a ", "Warning! This expense brings spending to ")
                     + Utilidades.formatoPorcentaje(porcentaje)
-                    + " del presupuesto de " + presupuesto.getCategoria() + ".");
+                    + Utilidades.texto(" del presupuesto de ", " of the ")
+                    + Utilidades.nombreCategoria(presupuesto.getCategoria())
+                    + Utilidades.texto(" presupuesto.", " budget."));
         } else if (Presupuesto.SUPERADO.equals(estado)) {
-            Utilidades.mostrarError("¡Presupuesto superado! Ya llevas "
+            Utilidades.mostrarError(Utilidades.texto(
+                    "¡Presupuesto superado! Ya llevas ", "Budget exceeded! Spending is at ")
                     + Utilidades.formatoPorcentaje(porcentaje)
-                    + " del límite de " + presupuesto.getCategoria() + ".");
+                    + Utilidades.texto(" del límite de ", " of the limit for ")
+                    + Utilidades.nombreCategoria(presupuesto.getCategoria()) + ".");
         }
     }
 
     private void confirmarEliminacion(Movimiento movimiento) {
         ConfirmDialog dialogo = new ConfirmDialog();
-        dialogo.setHeader("Eliminar movimiento");
-        dialogo.setText("¿Seguro que quieres eliminar “" + movimiento.getDescripcion()
-                + "” por " + Utilidades.formatoDinero(movimiento.getValor())
-                + "? Esta acción no se puede deshacer.");
+        dialogo.setHeader(Utilidades.texto("Eliminar movimiento", "Delete transaction"));
+        dialogo.setText(Utilidades.estaEnIngles()
+                ? "Delete “" + movimiento.getDescripcion() + "” for "
+                        + Utilidades.formatoDinero(movimiento.getValor())
+                        + "? This action cannot be undone."
+                : "¿Seguro que quieres eliminar “" + movimiento.getDescripcion()
+                        + "” por " + Utilidades.formatoDinero(movimiento.getValor())
+                        + "? Esta acción no se puede deshacer.");
         dialogo.setCancelable(true);
-        dialogo.setCancelText("Cancelar");
-        dialogo.setConfirmText("Eliminar");
+        dialogo.setCancelText(Utilidades.texto("Cancelar", "Cancel"));
+        dialogo.setConfirmText(Utilidades.texto("Eliminar", "Delete"));
         dialogo.setConfirmButtonTheme("error primary");
         dialogo.addConfirmListener(evento -> eliminarMovimiento(movimiento));
         dialogo.open();
     }
 
     private void eliminarMovimiento(Movimiento movimiento) {
-        List<Movimiento> originales = new ArrayList<>(movimientos);
-        if (!movimientos.remove(movimiento)) {
-            Utilidades.mostrarError("El movimiento ya no está disponible. Recarga la página.");
+        Movimiento movimientoPropio = movimientoRepository.findByIdAndUsuario_Id(
+                movimiento.getId(), usuarioActual.getId()).orElse(null);
+        if (movimientoPropio == null) {
+            Utilidades.mostrarError(Utilidades.texto(
+                    "El movimiento ya no está disponible. Recarga la página.",
+                    "This transaction is no longer available. Reload the page."));
             return;
         }
 
         try {
-            gestor.guardarMovimientos(movimientos);
+            movimientoRepository.delete(movimientoPropio);
+            movimientos = movimientoRepository.findAllByUsuario_Id(usuarioActual.getId());
             actualizarMeses();
             aplicarFiltros();
-            Utilidades.mostrarExito("Movimiento eliminado");
-        } catch (IOException | IllegalArgumentException e) {
-            movimientos = originales;
+            Utilidades.mostrarExito(Utilidades.texto("Movimiento eliminado", "Transaction deleted"));
+        } catch (DataAccessException e) {
             aplicarFiltros();
-            Utilidades.mostrarError("No se pudo eliminar el movimiento: " + e.getMessage());
+            Utilidades.mostrarError(Utilidades.texto(
+                    "No se pudo eliminar el movimiento de la base de datos: ",
+                    "Could not delete the transaction from the database: ") + e.getMessage());
         }
     }
 }

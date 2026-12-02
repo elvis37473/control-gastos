@@ -9,27 +9,123 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.orderedlayout.FlexComponent;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.shared.Tooltip;
+import com.vaadin.flow.dom.Element;
 import java.text.NumberFormat;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
+import java.time.format.TextStyle;
+import java.util.Currency;
 import java.util.Locale;
 
 public final class Utilidades {
+
+    private static final String ESTILOS_INTERACTIVOS = """
+            vaadin-button,
+            vaadin-menu-bar-button {
+                transition: transform 160ms ease, box-shadow 160ms ease;
+            }
+            vaadin-button:hover:not([disabled]),
+            vaadin-menu-bar-button:hover:not([disabled]) {
+                transform: translateY(-1px);
+            }
+            vaadin-button:active:not([disabled]),
+            vaadin-menu-bar-button:active:not([disabled]) {
+                transform: scale(0.98);
+            }
+            vaadin-button:focus-visible,
+            vaadin-menu-bar-button:focus-visible {
+                outline: 2px solid var(--color-acento, #2563eb);
+                outline-offset: 2px;
+            }
+            vaadin-text-field::part(input-field),
+            vaadin-password-field::part(input-field),
+            vaadin-number-field::part(input-field),
+            vaadin-date-picker::part(input-field),
+            vaadin-combo-box::part(input-field),
+            vaadin-select::part(input-field) {
+                transition: box-shadow 160ms ease, background-color 160ms ease;
+            }
+            vaadin-text-field:focus-within::part(input-field),
+            vaadin-password-field:focus-within::part(input-field),
+            vaadin-number-field:focus-within::part(input-field),
+            vaadin-date-picker:focus-within::part(input-field),
+            vaadin-combo-box:focus-within::part(input-field),
+            vaadin-select:focus-within::part(input-field) {
+                box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-acento, #2563eb) 20%, transparent);
+            }
+            .tarjeta-estadistica,
+            .panel-autenticacion {
+                transition: transform 180ms ease, box-shadow 180ms ease;
+            }
+            .tarjeta-estadistica:hover,
+            .panel-autenticacion:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+            }
+            .panel-autenticacion {
+                animation: aparecer 220ms ease-out both;
+            }
+            .enlace-autenticacion {
+                border-radius: 4px;
+                transition: color 160ms ease;
+            }
+            .enlace-autenticacion:hover {
+                color: var(--color-acento, #2563eb);
+            }
+            .enlace-autenticacion:focus-visible {
+                outline: 2px solid var(--color-acento, #2563eb);
+                outline-offset: 3px;
+            }
+            .logo-autenticacion {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 48px;
+                height: 48px;
+                flex: 0 0 48px;
+                border-radius: 15px;
+                color: #ffffff;
+                background: linear-gradient(135deg, #2563eb, #7c3aed);
+                box-shadow: 0 8px 18px rgba(37, 99, 235, 0.24);
+            }
+            .marca-autenticacion-nombre {
+                color: #0f172a;
+                font-size: 1.08rem;
+                font-weight: 750;
+                letter-spacing: -0.02em;
+            }
+            .marca-autenticacion-lema {
+                color: #64748b;
+                font-size: 0.85rem;
+            }
+            @keyframes aparecer {
+                from { opacity: 0; transform: translateY(8px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                *,
+                *::before,
+                *::after {
+                    animation-duration: 0.01ms !important;
+                    animation-iteration-count: 1 !important;
+                    scroll-behavior: auto !important;
+                    transition-duration: 0.01ms !important;
+                }
+            }
+            """;
 
     public static final String FONDO = "var(--fondo, #f8fafc)";
     public static final String SUPERFICIE = "var(--superficie, #ffffff)";
     public static final String TEXTO = "var(--texto, #0f172a)";
     public static final String TEXTO_SUAVE = "var(--texto-suave, #64748b)";
     public static final String BORDE = "var(--borde, #e2e8f0)";
-
-    private static final Locale COLOMBIA = Locale.forLanguageTag("es-CO");
-    private static final DateTimeFormatter FORMATO_MES =
-            DateTimeFormatter.ofPattern("MMMM yyyy", COLOMBIA);
-
-    public static final DateTimeFormatter FORMATO_FECHA =
-            DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private Utilidades() {
     }
@@ -53,31 +149,94 @@ public final class Utilidades {
     }
 
     public static String formatoDinero(double valor) {
-        NumberFormat formato = NumberFormat.getNumberInstance(COLOMBIA);
-        formato.setMaximumFractionDigits(2);
-        return "$ " + formato.format(valor);
+        Locale locale = localeActual();
+        Currency moneda = monedaActual(locale);
+        NumberFormat formato = NumberFormat.getNumberInstance(locale);
+        formato.setMaximumFractionDigits(Math.max(0, moneda.getDefaultFractionDigits()));
+        formato.setMinimumFractionDigits(0);
+        return moneda.getSymbol(locale) + " " + formato.format(valor);
     }
 
     public static String formatoPorcentaje(double porcentaje) {
-        return String.format(COLOMBIA, "%.1f %%", porcentaje);
+        return String.format(localeActual(), "%.1f %%", porcentaje);
+    }
+
+    public static String formatoFecha(LocalDate fecha) {
+        return fecha.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
+                .withLocale(localeActual()));
+    }
+
+    public static Locale localeActual() {
+        UI ui = UI.getCurrent();
+        Locale locale = ui == null ? Locale.forLanguageTag("es-CO") : ui.getLocale();
+        String language = "en".equals(locale.getLanguage()) ? "en" : "es";
+        String country = locale.getCountry();
+        if (country.isBlank()) {
+            country = "CO";
+        }
+        Locale regional = Locale.of(language, country);
+        try {
+            monedaActual(regional);
+            return regional;
+        } catch (IllegalArgumentException e) {
+            return Locale.of(language, "CO");
+        }
+    }
+
+    public static String simboloMoneda() {
+        Locale locale = localeActual();
+        return monedaActual(locale).getSymbol(locale);
+    }
+
+    public static boolean estaEnIngles() {
+        return "en".equals(localeActual().getLanguage());
+    }
+
+    public static String texto(String espanol, String ingles) {
+        return estaEnIngles() ? ingles : espanol;
     }
 
     public static String nombreMes(YearMonth mes) {
-        String texto = mes.format(FORMATO_MES);
-        return texto.substring(0, 1).toUpperCase(COLOMBIA) + texto.substring(1);
+        Locale locale = localeActual();
+        String texto = mes.getMonth().getDisplayName(TextStyle.FULL, locale) + " " + mes.getYear();
+        return texto.substring(0, 1).toUpperCase(locale) + texto.substring(1);
+    }
+
+    private static Currency monedaActual(Locale locale) {
+        Currency moneda = Currency.getInstance(Locale.of("", locale.getCountry()));
+        if (moneda == null) {
+            throw new IllegalArgumentException(
+                    "El país no tiene una moneda regional disponible");
+        }
+        return moneda;
     }
 
     public static String nombreTipo(String tipo) {
         if (tipo == null) {
-            return "Todos";
+            return texto("Todos", "All");
         }
         if (Movimiento.INGRESO.equals(tipo)) {
-            return "Ingreso";
+            return texto("Ingreso", "Income");
         }
         if (Movimiento.GASTO.equals(tipo)) {
-            return "Gasto";
+            return texto("Gasto", "Expense");
         }
         throw new IllegalArgumentException("Tipo de movimiento desconocido: " + tipo);
+    }
+
+    public static String nombreCategoria(String categoria) {
+        return switch (categoria) {
+            case "Alimentación" -> texto("Alimentación", "Food");
+            case "Transporte" -> texto("Transporte", "Transportation");
+            case "Vivienda" -> texto("Vivienda", "Housing");
+            case "Servicios" -> texto("Servicios", "Utilities");
+            case "Entretenimiento" -> texto("Entretenimiento", "Entertainment");
+            case "Salud" -> texto("Salud", "Health");
+            case "Educación" -> texto("Educación", "Education");
+            case "Salario" -> texto("Salario", "Salary");
+            case "Ingreso extra" -> texto("Ingreso extra", "Extra income");
+            default -> categoria;
+        };
     }
 
     public static void estiloPrincipal(Button boton) {
@@ -102,6 +261,34 @@ public final class Utilidades {
 
     public static void aplicarTooltip(Component componente, String texto) {
         Tooltip.forComponent(componente).withText(texto);
+    }
+
+    public static void aplicarEstilosInteractivos(Component componente) {
+        Element estilos = new Element("style");
+        estilos.setText(ESTILOS_INTERACTIVOS);
+        componente.getElement().appendChild(estilos);
+    }
+
+    public static HorizontalLayout crearMarcaAutenticacion(String idioma) {
+        Div logo = new Div(VaadinIcon.WALLET.create());
+        logo.addClassName("logo-autenticacion");
+        logo.getElement().setAttribute("aria-hidden", "true");
+
+        Span nombre = new Span("Control de Gastos");
+        nombre.addClassName("marca-autenticacion-nombre");
+        Span lema = new Span("en".equals(idioma)
+                ? "Clearer view of your finances" : "Tus finanzas, más claras");
+        lema.addClassName("marca-autenticacion-lema");
+        VerticalLayout textos = new VerticalLayout(nombre, lema);
+        textos.setPadding(false);
+        textos.setSpacing(false);
+        textos.setDefaultHorizontalComponentAlignment(FlexComponent.Alignment.START);
+
+        HorizontalLayout marca = new HorizontalLayout(logo, textos);
+        marca.setWidthFull();
+        marca.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.CENTER);
+        marca.getStyle().set("gap", "14px");
+        return marca;
     }
 
     public static VerticalLayout crearPagina(Component... contenido) {

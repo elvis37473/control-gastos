@@ -2,13 +2,14 @@ package com.proyecto.gastos.com.proyecto;
 
 import com.proyecto.gastos.com.proyecto.archivos.GestorArchivos;
 import java.nio.file.Path;
-import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
+@EnableScheduling
 public class Application {
 
 	public static void main(String[] args) {
@@ -16,13 +17,9 @@ public class Application {
 	}
 
 	@Bean
-	GestorArchivos gestorArchivos(@Value("${app.data-directory:datos}") String dataDirectory) {
-		return new GestorArchivos(Path.of(dataDirectory));
-	}
-
-	@Bean
-	CommandLineRunner inicializarDatos(GestorArchivos gestorArchivos) {
-		return args -> gestorArchivos.crearDatosDeEjemploSiNoExisten();
+	GestorArchivos gestorArchivos(
+			@Value("${app.export-directory:exportaciones}") String exportDirectory) {
+		return new GestorArchivos(Path.of(exportDirectory));
 	}
 
 }

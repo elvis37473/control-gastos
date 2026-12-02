@@ -1,0 +1,8 @@
+target
+.git
+.git-viejo
+.idea
+.vscode
+*.log
+datos
+exportaciones

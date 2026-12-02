@@ -2,6 +2,8 @@ package com.proyecto.gastos.com.proyecto;
 
 import com.proyecto.gastos.com.proyecto.archivos.GestorArchivos;
 import com.proyecto.gastos.com.proyecto.modelo.Movimiento;
+import com.proyecto.gastos.com.proyecto.repositorio.MovimientoRepository;
+import com.proyecto.gastos.com.proyecto.servicio.UsuarioActualService;
 import com.proyecto.gastos.com.proyecto.vistas.Tarjeta;
 import com.proyecto.gastos.com.proyecto.vistas.Utilidades;
 import com.vaadin.flow.component.UI;
@@ -30,29 +32,30 @@ import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.VaadinSession;
 import com.vaadin.flow.server.streams.DownloadHandler;
 import com.vaadin.flow.server.streams.DownloadResponse;
+import jakarta.annotation.security.PermitAll;
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
 @Route(value = "reportes", layout = MainLayout.class)
 @PageTitle("Reportes | Control de Gastos")
+@PermitAll
 public class ReportesView extends VerticalLayout {
 
     static final String ABRIR_FORMULARIO_NUEVO = "abrirFormularioNuevo";
-    private static final DateTimeFormatter FORMATO_HORA =
-            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-
     private final GestorArchivos gestor;
     private final List<Movimiento> movimientos;
     private final List<YearMonth> mesesDisponibles = new ArrayList<>();
-    private final ComboBox<YearMonth> filtroMes = new ComboBox<>("Mes");
-    private final ComboBox<String> filtroCategoria = new ComboBox<>("Categoría");
+    private final ComboBox<YearMonth> filtroMes =
+            new ComboBox<>(Utilidades.texto("Mes", "Month"));
+    private final ComboBox<String> filtroCategoria =
+            new ComboBox<>(Utilidades.texto("Categoría", "Category"));
     private final Span valorIngresos = new Span();
     private final Span valorGastos = new Span();
     private final Span valorSaldo = new Span();
@@ -64,7 +67,8 @@ public class ReportesView extends VerticalLayout {
     private String nombreDescarga = "reporte.txt";
     private Anchor enlaceDescarga;
 
-    public ReportesView(GestorArchivos gestor) {
+    public ReportesView(MovimientoRepository movimientoRepository, GestorArchivos gestor,
+            UsuarioActualService usuarioActualService) {
         this.gestor = gestor;
         setSizeFull();
         setPadding(true);
@@ -72,14 +76,8 @@ public class ReportesView extends VerticalLayout {
         setAlignItems(Alignment.CENTER);
         getStyle().set("background-color", "#f4f5f7");
 
-        List<Movimiento> cargados;
-        try {
-            cargados = gestor.cargarMovimientos();
-        } catch (IOException e) {
-            Utilidades.mostrarError("No se pudieron cargar los movimientos: " + e.getMessage());
-            cargados = List.of();
-        }
-        movimientos = cargados;
+        movimientos = movimientoRepository.findAllByUsuario_Id(
+                usuarioActualService.obtener().getId());
 
         calcularMesesDisponibles();
         configurarFiltros();
@@ -90,22 +88,26 @@ public class ReportesView extends VerticalLayout {
         VerticalLayout contenido = new VerticalLayout(
                 crearEncabezado(),
                 new Tarjeta(crearBarraFiltros(), crearTarjetasResumen(),
-                        crearTitulo("Gastos por categoría"), listaCategorias,
+                        crearTitulo(Utilidades.texto("Gastos por categoría", "Expenses by category")),
+                        listaCategorias,
                         tituloMovimientos, tabla),
                 enlaceDescarga);
         contenido.setWidthFull();
         contenido.setMaxWidth("1200px");
         contenido.setPadding(false);
         contenido.setSpacing(true);
+        contenido.getStyle().set("margin", "0 auto");
         add(contenido);
         actualizarPantalla();
     }
 
     private HorizontalLayout crearEncabezado() {
-        H2 titulo = new H2("Reportes");
+        H2 titulo = new H2(Utilidades.texto("Reportes", "Reports"));
         titulo.getStyle().set("margin", "0");
 
-        Paragraph subtitulo = new Paragraph("Consulta cómo se ha usado tu dinero cada mes.");
+        Paragraph subtitulo = new Paragraph(Utilidades.texto(
+                "Consulta cómo se ha usado tu dinero cada mes.",
+                "See how your money was spent each month."));
         subtitulo.getStyle().set("margin", "0").set("color", "#6b7280");
 
         HorizontalLayout encabezado = new HorizontalLayout(
@@ -126,20 +128,28 @@ public class ReportesView extends VerticalLayout {
     private MenuBar crearMenu() {
         MenuBar menu = new MenuBar();
 
-        MenuItem registrar = crearItemConIcono(menu, VaadinIcon.PLUS_CIRCLE, "Registrar movimiento");
+        MenuItem registrar = crearItemConIcono(menu, VaadinIcon.PLUS_CIRCLE,
+                Utilidades.texto("Registrar movimiento", "Add transaction"));
         registrar.addClickListener(evento -> irARegistrarMovimiento());
 
-        MenuItem exportar = crearItemConIcono(menu, VaadinIcon.DOWNLOAD, "Exportar reporte");
+        MenuItem exportar = crearItemConIcono(menu, VaadinIcon.DOWNLOAD,
+                Utilidades.texto("Exportar reporte", "Export report"));
         SubMenu opcionesExportar = exportar.getSubMenu();
-        opcionesExportar.addItem("Con el filtro de categoría actual",
+        opcionesExportar.addItem(Utilidades.texto(
+                        "Con el filtro de categoría actual", "With the current category filter"),
                 evento -> exportarReporte(true));
-        opcionesExportar.addItem("Del mes completo", evento -> exportarReporte(false));
+        opcionesExportar.addItem(Utilidades.texto("Del mes completo", "Full month"),
+                evento -> exportarReporte(false));
 
-        MenuItem cambiarMes = crearItemConIcono(menu, VaadinIcon.CALENDAR, "Cambiar de mes");
+        MenuItem cambiarMes = crearItemConIcono(menu, VaadinIcon.CALENDAR,
+                Utilidades.texto("Cambiar de mes", "Change month"));
         SubMenu opcionesMes = cambiarMes.getSubMenu();
-        opcionesMes.addItem("Mes anterior", evento -> moverMes(-1));
-        opcionesMes.addItem("Mes siguiente", evento -> moverMes(1));
-        opcionesMes.addItem("Mes actual", evento -> filtroMes.setValue(YearMonth.now()));
+        opcionesMes.addItem(Utilidades.texto("Mes anterior", "Previous month"),
+                evento -> moverMes(-1));
+        opcionesMes.addItem(Utilidades.texto("Mes siguiente", "Next month"),
+                evento -> moverMes(1));
+        opcionesMes.addItem(Utilidades.texto("Mes actual", "Current month"),
+                evento -> filtroMes.setValue(YearMonth.now()));
         MenuItem separador = opcionesMes.addItem("────────────────");
         separador.setEnabled(false);
         for (YearMonth mes : mesesDisponibles) {
@@ -193,7 +203,8 @@ public class ReportesView extends VerticalLayout {
         List<String> categorias = new ArrayList<>(Movimiento.CATEGORIAS_GASTO);
         categorias.addAll(Movimiento.CATEGORIAS_INGRESO);
         filtroCategoria.setItems(categorias);
-        filtroCategoria.setPlaceholder("Todas");
+        filtroCategoria.setPlaceholder(Utilidades.texto("Todas", "All"));
+        filtroCategoria.setItemLabelGenerator(Utilidades::nombreCategoria);
         filtroCategoria.setClearButtonVisible(true);
         filtroCategoria.setWidth("260px");
         filtroCategoria.setMaxWidth("100%");
@@ -201,26 +212,28 @@ public class ReportesView extends VerticalLayout {
     }
 
     private void configurarTabla() {
-        tabla.addColumn(movimiento -> movimiento.getFecha().format(Utilidades.FORMATO_FECHA))
-                .setHeader("Fecha")
+        tabla.addColumn(movimiento -> Utilidades.formatoFecha(movimiento.getFecha()))
+                .setHeader(Utilidades.texto("Fecha", "Date"))
                 .setAutoWidth(true);
         tabla.addColumn(movimiento -> Utilidades.nombreTipo(movimiento.getTipo()))
-                .setHeader("Tipo")
+                .setHeader(Utilidades.texto("Tipo", "Type"))
                 .setAutoWidth(true);
-        tabla.addColumn(Movimiento::getCategoria)
-                .setHeader("Categoría")
+        tabla.addColumn(movimiento -> Utilidades.nombreCategoria(movimiento.getCategoria()))
+                .setHeader(Utilidades.texto("Categoría", "Category"))
                 .setAutoWidth(true);
         tabla.addColumn(Movimiento::getDescripcion)
-                .setHeader("Descripción")
+                .setHeader(Utilidades.texto("Descripción", "Description"))
                 .setAutoWidth(true)
                 .setFlexGrow(1);
         tabla.addColumn(movimiento -> Utilidades.formatoDinero(movimiento.getValor()))
-                .setHeader("Valor")
+                .setHeader(Utilidades.texto("Valor", "Amount"))
                 .setAutoWidth(true)
                 .setTextAlign(ColumnTextAlign.END);
         tabla.setWidthFull();
         tabla.setHeight("480px");
-        tabla.setEmptyStateText("No hay movimientos para mostrar en este mes.");
+        tabla.setEmptyStateText(Utilidades.texto(
+                "No hay movimientos para mostrar en este mes.",
+                "There are no transactions to show for this month."));
     }
 
     private void calcularMesesDisponibles() {
@@ -254,7 +267,8 @@ public class ReportesView extends VerticalLayout {
         if (indice >= 0 && destino >= 0 && destino < mesesDisponibles.size()) {
             filtroMes.setValue(mesesDisponibles.get(destino));
         } else {
-            Notification.show("No hay más meses en esa dirección", 3000,
+            Notification.show(Utilidades.texto(
+                    "No hay más meses en esa dirección", "There are no more months in that direction"), 3000,
                     Notification.Position.TOP_CENTER);
         }
     }
@@ -306,10 +320,11 @@ public class ReportesView extends VerticalLayout {
 
         List<Movimiento> detalle = movimientosDelMes(mes, categoria);
         tabla.setItems(detalle);
-        String titulo = "Movimientos de " + Utilidades.nombreMes(mes)
+        String titulo = Utilidades.texto("Movimientos de ", "Transactions for ")
+                + Utilidades.nombreMes(mes)
                 + " (" + detalle.size() + ")";
         if (categoria != null) {
-            titulo += " · " + categoria;
+            titulo += " · " + Utilidades.nombreCategoria(categoria);
         }
         tituloMovimientos.setText(titulo);
         tituloMovimientos.getStyle().set("margin", "24px 0 12px");
@@ -334,7 +349,9 @@ public class ReportesView extends VerticalLayout {
         }
 
         if (!hayFilas) {
-            Span vacio = new Span("No hay gastos para mostrar con estos filtros.");
+            Span vacio = new Span(Utilidades.texto(
+                    "No hay gastos para mostrar con estos filtros.",
+                    "No expenses to show with these filters."));
             vacio.getStyle().set("color", "#6b7280");
             listaCategorias.add(vacio);
         }
@@ -342,7 +359,7 @@ public class ReportesView extends VerticalLayout {
 
     private Div crearFilaCategoria(String nombre, double total, double gastosDelMes) {
         double parte = total / gastosDelMes;
-        Span nombreCategoria = new Span(nombre);
+        Span nombreCategoria = new Span(Utilidades.nombreCategoria(nombre));
         nombreCategoria.getStyle().set("font-weight", "600");
 
         Span montos = new Span(Utilidades.formatoDinero(total) + "  ·  "
@@ -360,8 +377,10 @@ public class ReportesView extends VerticalLayout {
                 .set("--vaadin-progress-bar-background", "#e5e7eb")
                 .set("--vaadin-progress-bar-value-background", "var(--color-acento, #2563eb)");
         Tooltip.forComponent(barra)
-                .withText(nombre + " es el " + Utilidades.formatoPorcentaje(parte * 100)
-                        + " de los gastos del mes")
+                .withText(Utilidades.nombreCategoria(nombre)
+                        + Utilidades.texto(" es el ", " is ")
+                        + Utilidades.formatoPorcentaje(parte * 100)
+                        + Utilidades.texto(" de los gastos del mes", " of the month's expenses"))
                 .withPosition(Tooltip.TooltipPosition.TOP);
         return new Div(textos, barra);
     }
@@ -376,7 +395,7 @@ public class ReportesView extends VerticalLayout {
             byte[] contenido = textoDescarga.getBytes(StandardCharsets.UTF_8);
             return new DownloadResponse(new ByteArrayInputStream(contenido), nombreDescarga,
                     "text/plain; charset=utf-8", contenido.length);
-        }), "Descargar reporte");
+        }), Utilidades.texto("Descargar reporte", "Download report"));
         enlaceDescarga.getStyle().set("display", "none");
     }
 
@@ -392,10 +411,12 @@ public class ReportesView extends VerticalLayout {
         enlaceDescarga.getElement().executeJs("this.click()");
 
         if (guardado) {
-            Utilidades.mostrarExito("Reporte exportado: " + nombre);
+            Utilidades.mostrarExito(Utilidades.texto(
+                    "Reporte exportado: ", "Report exported: ") + nombre);
         } else {
-            Utilidades.mostrarError(
-                    "Se descargó el reporte, pero no se pudo guardar la copia en exportaciones");
+            Utilidades.mostrarError(Utilidades.texto(
+                    "Se descargó el reporte, pero no se pudo guardar la copia en exportaciones",
+                    "The report was downloaded, but its copy could not be saved to exports"));
         }
     }
 
@@ -408,50 +429,68 @@ public class ReportesView extends VerticalLayout {
         StringBuilder texto = new StringBuilder();
 
         texto.append(linea).append('\n')
-                .append("REPORTE MENSUAL - CONTROL DE GASTOS PERSONALES\n")
+                .append(Utilidades.texto(
+                        "REPORTE MENSUAL - CONTROL DE GASTOS PERSONALES",
+                        "MONTHLY REPORT - PERSONAL EXPENSE TRACKER")).append('\n')
                 .append(linea).append('\n')
-                .append("Mes:       ").append(Utilidades.nombreMes(mes)).append('\n')
-                .append("Categoría: ").append(categoria == null ? "Todas" : categoria).append('\n')
-                .append("Generado:  ").append(LocalDateTime.now().format(FORMATO_HORA))
+                .append(Utilidades.texto("Mes:       ", "Month:     "))
+                .append(Utilidades.nombreMes(mes)).append('\n')
+                .append(Utilidades.texto("Categoría: ", "Category:  "))
+                .append(categoria == null ? Utilidades.texto("Todas", "All")
+                        : Utilidades.nombreCategoria(categoria)).append('\n')
+                .append(Utilidades.texto("Generado:  ", "Generated: "))
+                .append(LocalDateTime.now().format(
+                        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+                                .withLocale(Utilidades.localeActual())))
                 .append("\n\n")
-                .append("RESUMEN DEL MES\n").append(separador).append('\n')
-                .append(String.format("%-22s %18s\n", "Total ingresos:",
+                .append(Utilidades.texto("RESUMEN DEL MES", "MONTHLY SUMMARY"))
+                .append('\n').append(separador).append('\n')
+                .append(String.format("%-22s %18s\n",
+                        Utilidades.texto("Total ingresos:", "Total income:"),
                         Utilidades.formatoDinero(ingresos)))
-                .append(String.format("%-22s %18s\n", "Total gastos:",
+                .append(String.format("%-22s %18s\n",
+                        Utilidades.texto("Total gastos:", "Total expenses:"),
                         Utilidades.formatoDinero(gastos)))
-                .append(String.format("%-22s %18s\n\n", "Saldo disponible:",
+                .append(String.format("%-22s %18s\n\n",
+                        Utilidades.texto("Saldo disponible:", "Available balance:"),
                         Utilidades.formatoDinero(ingresos - gastos)))
-                .append("GASTOS POR CATEGORÍA\n").append(separador).append('\n');
+                .append(Utilidades.texto("GASTOS POR CATEGORÍA", "EXPENSES BY CATEGORY"))
+                .append('\n').append(separador).append('\n');
 
         double totalListado = 0;
         for (String nombre : Movimiento.CATEGORIAS_GASTO) {
             double total = sumarCategoria(delMes, nombre);
             if ((categoria == null || categoria.equals(nombre)) && total > 0) {
                 double porcentaje = gastos == 0 ? 0 : total / gastos * 100;
-                texto.append(String.format("%-20s %18s %10s\n", nombre,
+                texto.append(String.format("%-20s %18s %10s\n",
+                        Utilidades.nombreCategoria(nombre),
                         Utilidades.formatoDinero(total),
                         Utilidades.formatoPorcentaje(porcentaje)));
                 totalListado += total;
             }
         }
         if (totalListado == 0) {
-            texto.append("(No hay gastos para mostrar)\n");
+            texto.append(Utilidades.texto(
+                    "(No hay gastos para mostrar)", "(No expenses to show)")).append('\n');
         } else {
-            texto.append(String.format("%-20s %18s\n", "TOTAL",
+            texto.append(String.format("%-20s %18s\n",
+                    Utilidades.texto("TOTAL", "TOTAL"),
                     Utilidades.formatoDinero(totalListado)));
         }
 
         List<Movimiento> detalle = movimientosDelMes(mes, categoria);
-        texto.append("\nMOVIMIENTOS (").append(detalle.size()).append(")\n")
+        texto.append('\n').append(Utilidades.texto("MOVIMIENTOS (", "TRANSACTIONS ("))
+                .append(detalle.size()).append(")\n")
                 .append(separador).append('\n');
         if (detalle.isEmpty()) {
-            texto.append("(No hay movimientos para mostrar)\n");
+            texto.append(Utilidades.texto(
+                    "(No hay movimientos para mostrar)", "(No transactions to show)")).append('\n');
         }
         for (Movimiento movimiento : detalle) {
             texto.append(String.format("%-11s %-8s %-16s %16s  %s\n",
-                    movimiento.getFecha().format(Utilidades.FORMATO_FECHA),
+                    Utilidades.formatoFecha(movimiento.getFecha()),
                     Utilidades.nombreTipo(movimiento.getTipo()),
-                    movimiento.getCategoria(),
+                    Utilidades.nombreCategoria(movimiento.getCategoria()),
                     Utilidades.formatoDinero(movimiento.getValor()),
                     movimiento.getDescripcion()));
         }

@@ -1,8 +1,12 @@
 package com.proyecto.gastos.com.proyecto;
 
-import com.proyecto.gastos.com.proyecto.archivos.GestorArchivos;
 import com.proyecto.gastos.com.proyecto.modelo.Movimiento;
 import com.proyecto.gastos.com.proyecto.modelo.Presupuesto;
+import com.proyecto.gastos.com.proyecto.modelo.Usuario;
+import com.proyecto.gastos.com.proyecto.repositorio.MovimientoRepository;
+import com.proyecto.gastos.com.proyecto.repositorio.PresupuestoRepository;
+import com.proyecto.gastos.com.proyecto.servicio.UsuarioActualService;
+import com.proyecto.gastos.com.proyecto.servicio.CategoriaService;
 import com.proyecto.gastos.com.proyecto.vistas.Tarjeta;
 import com.proyecto.gastos.com.proyecto.vistas.Utilidades;
 import com.vaadin.flow.component.button.Button;
@@ -28,51 +32,62 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.dom.Element;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import java.io.IOException;
+import jakarta.annotation.security.PermitAll;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.springframework.dao.DataAccessException;
 
 @Route(value = "presupuestos", layout = MainLayout.class)
 @PageTitle("Presupuestos | Control de Gastos")
+@PermitAll
 public class PresupuestosView extends VerticalLayout {
 
     private static final String ORDEN_CATEGORIA = "Por categoría";
     private static final String ORDEN_MAS_USADO = "Más usado primero";
     private static final String ORDEN_MENOS_USADO = "Menos usado primero";
 
-    private final GestorArchivos gestor;
+    private final MovimientoRepository movimientoRepository;
+    private final PresupuestoRepository presupuestoRepository;
+    private final CategoriaService categoriaService;
+    private final Usuario usuarioActual;
     private final Div listaTarjetas = new Div();
     private final Span resumen = new Span();
     private final Div avisos = new Div();
     private final HorizontalLayout filtrosEstado = new HorizontalLayout();
     private final Div mensajeVacio = new Div();
-    private final ComboBox<YearMonth> selectorMes = new ComboBox<>("Mes");
+    private final ComboBox<YearMonth> selectorMes =
+            new ComboBox<>(Utilidades.texto("Mes", "Month"));
     private final Select<String> selectorOrden = new Select<>();
     private final Dialog formulario = new Dialog();
-    private final ComboBox<YearMonth> campoMes = new ComboBox<>("Mes");
-    private final ComboBox<String> campoCategoria = new ComboBox<>("Categoría");
-    private final NumberField campoValor = new NumberField("Valor asignado");
+    private final ComboBox<YearMonth> campoMes =
+            new ComboBox<>(Utilidades.texto("Mes", "Month"));
+    private final ComboBox<String> campoCategoria =
+            new ComboBox<>(Utilidades.texto("Categoría", "Category"));
+    private final NumberField campoValor =
+            new NumberField(Utilidades.texto("Valor asignado", "Budget amount"));
     private List<Movimiento> movimientos = new ArrayList<>();
     private List<Presupuesto> presupuestos = new ArrayList<>();
     private Presupuesto presupuestoEnEdicion;
     private String estadoFiltrado;
 
-    public PresupuestosView(GestorArchivos gestor) {
-        this.gestor = gestor;
+    public PresupuestosView(MovimientoRepository movimientoRepository,
+            PresupuestoRepository presupuestoRepository,
+            CategoriaService categoriaService,
+            UsuarioActualService usuarioActualService) {
+        this.movimientoRepository = movimientoRepository;
+        this.presupuestoRepository = presupuestoRepository;
+        this.categoriaService = categoriaService;
+        this.usuarioActual = usuarioActualService.obtener();
         setSizeFull();
         setPadding(true);
         setSpacing(false);
         setAlignItems(Alignment.CENTER);
         getStyle().set("background-color", "#f4f5f7");
 
-        try {
-            movimientos = gestor.cargarMovimientos();
-            presupuestos = gestor.cargarPresupuestos();
-        } catch (IOException e) {
-            Utilidades.mostrarError("No se pudieron cargar los presupuestos: " + e.getMessage());
-        }
+        movimientos = movimientoRepository.findAllByUsuario_Id(usuarioActual.getId());
+        presupuestos = presupuestoRepository.findAllByUsuario_Id(usuarioActual.getId());
 
         listaTarjetas.addClassName("budget-grid");
         prepararContenedores();
@@ -81,13 +96,16 @@ public class PresupuestosView extends VerticalLayout {
         configurarOrden();
         agregarEstilos();
 
-        H2 heading = new H2("Presupuestos");
+        H2 heading = new H2(Utilidades.texto("Presupuestos", "Budgets"));
         heading.getStyle().set("font-size", "1.75rem").set("margin", "0");
 
-        Paragraph description = new Paragraph("Define cuánto quieres gastar al mes en cada categoría.");
+        Paragraph description = new Paragraph(Utilidades.texto(
+                "Define cuánto quieres gastar al mes en cada categoría.",
+                "Set how much you want to spend each month in each category."));
         description.getStyle().set("color", "#6b7280").set("margin", "4px 0 0");
 
-        Button botonNuevo = new Button("Nuevo presupuesto", VaadinIcon.PLUS.create());
+        Button botonNuevo = new Button(
+                Utilidades.texto("Nuevo presupuesto", "New budget"), VaadinIcon.PLUS.create());
         Utilidades.estiloPrincipal(botonNuevo);
         botonNuevo.addClickListener(evento -> abrirFormulario(null));
 
@@ -106,7 +124,7 @@ public class PresupuestosView extends VerticalLayout {
         content.setMaxWidth("1400px");
         content.setPadding(false);
         content.setSpacing(true);
-        content.getStyle().set("padding", "24px 0");
+        content.getStyle().set("padding", "24px 0").set("margin", "0 auto");
         add(content);
 
         renderizarPresupuestos();
@@ -120,9 +138,15 @@ public class PresupuestosView extends VerticalLayout {
                 .set("gap", "8px");
         filtrosEstado.getStyle().set("flex-wrap", "wrap");
 
-        mensajeVacio.add(new Span("No hay presupuestos para este mes. Crea uno o copia los del mes anterior."));
-        Button copiar = new Button("Copiar los del mes anterior", VaadinIcon.COPY.create());
-        copiar.setTooltipText("Copia los presupuestos del mes anterior a este mes");
+        mensajeVacio.add(new Span(Utilidades.texto(
+                "No hay presupuestos para este mes. Crea uno o copia los del mes anterior.",
+                "There are no budgets for this month. Create one or copy last month's budgets.")));
+        Button copiar = new Button(
+                Utilidades.texto("Copiar los del mes anterior", "Copy last month's budgets"),
+                VaadinIcon.COPY.create());
+        copiar.setTooltipText(Utilidades.texto(
+                "Copia los presupuestos del mes anterior a este mes",
+                "Copy last month's budgets to this month"));
         copiar.addClickListener(evento -> copiarMesAnterior());
         mensajeVacio.add(copiar);
         mensajeVacio.getStyle()
@@ -133,8 +157,14 @@ public class PresupuestosView extends VerticalLayout {
     }
 
     private void configurarOrden() {
-        selectorOrden.setLabel("Ordenar por");
+        selectorOrden.setLabel(Utilidades.texto("Ordenar por", "Sort by"));
         selectorOrden.setItems(ORDEN_CATEGORIA, ORDEN_MAS_USADO, ORDEN_MENOS_USADO);
+        selectorOrden.setItemLabelGenerator(orden -> switch (orden) {
+            case ORDEN_CATEGORIA -> Utilidades.texto("Por categoría", "By category");
+            case ORDEN_MAS_USADO -> Utilidades.texto("Más usado primero", "Highest used first");
+            case ORDEN_MENOS_USADO -> Utilidades.texto("Menos usado primero", "Lowest used first");
+            default -> orden;
+        });
         selectorOrden.setValue(ORDEN_CATEGORIA);
         selectorOrden.addValueChangeListener(evento -> renderizarPresupuestos());
     }
@@ -164,7 +194,7 @@ public class PresupuestosView extends VerticalLayout {
     private void configurarSelectorMes() {
         selectorMes.setItemLabelGenerator(Utilidades::nombreMes);
         actualizarMeses(elegirMesInicial());
-        selectorMes.setPlaceholder("Selecciona el mes");
+        selectorMes.setPlaceholder(Utilidades.texto("Selecciona el mes", "Select a month"));
         selectorMes.addValueChangeListener(evento -> {
             estadoFiltrado = null;
             renderizarPresupuestos();
@@ -217,11 +247,13 @@ public class PresupuestosView extends VerticalLayout {
         campoMes.setItemLabelGenerator(Utilidades::nombreMes);
         campoMes.setRequiredIndicatorVisible(true);
 
-        campoCategoria.setItems(Movimiento.CATEGORIAS_GASTO);
+        campoCategoria.setItems(categoriaService.obtenerCategorias(
+                usuarioActual.getId(), Movimiento.GASTO));
+        campoCategoria.setItemLabelGenerator(Utilidades::nombreCategoria);
         campoCategoria.setRequiredIndicatorVisible(true);
         campoMes.addValueChangeListener(evento -> campoMes.setInvalid(false));
         campoCategoria.addValueChangeListener(evento -> campoCategoria.setInvalid(false));
-        campoValor.setPrefixComponent(new Span("$"));
+        campoValor.setPrefixComponent(new Span(Utilidades.simboloMoneda()));
         campoValor.setMin(0);
         campoValor.setRequiredIndicatorVisible(true);
         campoValor.addValueChangeListener(evento -> campoValor.setInvalid(false));
@@ -233,8 +265,9 @@ public class PresupuestosView extends VerticalLayout {
         formulario.setWidth("420px");
         formulario.setMaxWidth("95vw");
 
-        Button cancelar = new Button("Cancelar", evento -> formulario.close());
-        Button guardar = new Button("Guardar", evento -> guardarPresupuesto());
+        Button cancelar = new Button(
+                Utilidades.texto("Cancelar", "Cancel"), evento -> formulario.close());
+        Button guardar = new Button(Utilidades.texto("Guardar", "Save"), evento -> guardarPresupuesto());
         Utilidades.estiloPrincipal(guardar);
         formulario.getFooter().add(cancelar, guardar);
     }
@@ -242,7 +275,9 @@ public class PresupuestosView extends VerticalLayout {
     private void renderizarResumen() {
         YearMonth mesSeleccionado = selectorMes.getValue();
         if (mesSeleccionado == null) {
-            resumen.setText("Selecciona un mes para ver el resumen");
+            resumen.setText(Utilidades.texto(
+                    "Selecciona un mes para ver el resumen",
+                    "Select a month to view the summary"));
             return;
         }
 
@@ -256,9 +291,12 @@ public class PresupuestosView extends VerticalLayout {
                 .mapToDouble(Movimiento::getValor)
                 .sum();
         double disponible = totalAsignado - totalGastado;
-        resumen.setText("Presupuestado: " + Utilidades.formatoDinero(totalAsignado)
-                + " | Gastado: " + Utilidades.formatoDinero(totalGastado)
-                + " | Disponible: " + Utilidades.formatoDinero(disponible));
+        resumen.setText(Utilidades.texto("Presupuestado: ", "Budgeted: ")
+                + Utilidades.formatoDinero(totalAsignado)
+                + Utilidades.texto(" | Gastado: ", " | Spent: ")
+                + Utilidades.formatoDinero(totalGastado)
+                + Utilidades.texto(" | Disponible: ", " | Available: ")
+                + Utilidades.formatoDinero(disponible));
     }
 
     private void renderizarPresupuestos() {
@@ -269,7 +307,9 @@ public class PresupuestosView extends VerticalLayout {
 
         YearMonth mesSeleccionado = selectorMes.getValue();
         if (mesSeleccionado == null) {
-            listaTarjetas.add(new Span("Selecciona un mes para ver tus presupuestos."));
+            listaTarjetas.add(new Span(Utilidades.texto(
+                    "Selecciona un mes para ver tus presupuestos.",
+                    "Select a month to view your budgets.")));
             return;
         }
 
@@ -318,7 +358,9 @@ public class PresupuestosView extends VerticalLayout {
         }
 
         if (cantidadMostrada == 0) {
-            Span sinResultados = new Span("No hay presupuestos con ese estado en este mes.");
+            Span sinResultados = new Span(Utilidades.texto(
+                    "No hay presupuestos con ese estado en este mes.",
+                    "No budgets have this status for the selected month."));
             sinResultados.getStyle().set("grid-column", "1 / -1").set("color", "#6b7280");
             listaTarjetas.add(sinResultados);
         }
@@ -348,13 +390,20 @@ public class PresupuestosView extends VerticalLayout {
 
     private void crearFiltrosEstado(int total, int superados, int enAlerta, int enOrden) {
         filtrosEstado.add(
-                crearBotonFiltro("Todos (" + total + ")", null, "Mostrar todos los presupuestos"),
-                crearBotonFiltro("Superados (" + superados + ")", Presupuesto.SUPERADO,
-                        "Mostrar los presupuestos por encima del 100 %"),
-                crearBotonFiltro("En alerta (" + enAlerta + ")", Presupuesto.ALERTA,
-                        "Mostrar los presupuestos entre 80 % y 100 %"),
-                crearBotonFiltro("En orden (" + enOrden + ")", Presupuesto.NORMAL,
-                        "Mostrar los presupuestos hasta el 80 %"));
+                crearBotonFiltro(Utilidades.texto("Todos", "All") + " (" + total + ")", null,
+                        Utilidades.texto("Mostrar todos los presupuestos", "Show all budgets")),
+                crearBotonFiltro(Utilidades.texto("Superados", "Exceeded")
+                        + " (" + superados + ")", Presupuesto.SUPERADO,
+                        Utilidades.texto("Mostrar los presupuestos por encima del 100 %",
+                                "Show budgets over 100%")),
+                crearBotonFiltro(Utilidades.texto("En alerta", "At risk")
+                        + " (" + enAlerta + ")", Presupuesto.ALERTA,
+                        Utilidades.texto("Mostrar los presupuestos entre 80 % y 100 %",
+                                "Show budgets between 80% and 100%")),
+                crearBotonFiltro(Utilidades.texto("En orden", "On track")
+                        + " (" + enOrden + ")", Presupuesto.NORMAL,
+                        Utilidades.texto("Mostrar los presupuestos hasta el 80 %",
+                                "Show budgets up to 80%")));
     }
 
     private Button crearBotonFiltro(String texto, String estado, String ayuda) {
@@ -376,17 +425,25 @@ public class PresupuestosView extends VerticalLayout {
     private void mostrarAvisos(List<String> superados, List<String> enAlerta, int total) {
         if (!superados.isEmpty()) {
             avisos.add(crearAviso(VaadinIcon.EXCLAMATION_CIRCLE,
-                    "Superadas: " + String.join(", ", superados), "#fee2e2", "#991b1b",
+                    Utilidades.texto("Superadas: ", "Exceeded: ")
+                            + String.join(", ", superados.stream()
+                                    .map(Utilidades::nombreCategoria).toList()),
+                    "#fee2e2", "#991b1b",
                     Presupuesto.SUPERADO));
         }
         if (!enAlerta.isEmpty()) {
             avisos.add(crearAviso(VaadinIcon.WARNING,
-                    "Sobre el 80 %: " + String.join(", ", enAlerta), "#fef3c7", "#92400e",
+                    Utilidades.texto("Sobre el 80 %: ", "Over 80%: ")
+                            + String.join(", ", enAlerta.stream()
+                                    .map(Utilidades::nombreCategoria).toList()),
+                    "#fef3c7", "#92400e",
                     Presupuesto.ALERTA));
         }
         if (superados.isEmpty() && enAlerta.isEmpty() && total > 0) {
             avisos.add(crearAviso(VaadinIcon.CHECK_CIRCLE,
-                    "Todo en orden: ninguna categoría pasa del 80 %", "#dcfce7", "#166534", null));
+                    Utilidades.texto("Todo en orden: ninguna categoría pasa del 80 %",
+                            "All good: no category is over 80%"),
+                    "#dcfce7", "#166534", null));
         }
     }
 
@@ -394,7 +451,9 @@ public class PresupuestosView extends VerticalLayout {
         Div aviso = Utilidades.crearAviso(icono, texto, fondo, color);
         if (estado != null) {
             aviso.getStyle().set("cursor", "pointer");
-            aviso.getElement().setAttribute("title", "Haz clic para filtrar estas categorías");
+            aviso.getElement().setAttribute("title", Utilidades.texto(
+                    "Haz clic para filtrar estas categorías",
+                    "Click to filter these categories"));
             aviso.addClickListener(evento -> {
                 estadoFiltrado = estado;
                 renderizarPresupuestos();
@@ -418,21 +477,24 @@ public class PresupuestosView extends VerticalLayout {
                 .set("box-shadow", "0 1px 3px rgba(0, 0, 0, 0.08)")
                 .set("height", "100%");
 
-        Span titulo = new Span(presupuesto.getCategoria());
+        Span titulo = new Span(Utilidades.nombreCategoria(presupuesto.getCategoria()));
         titulo.getStyle().set("font-weight", "700").set("font-size", "1.05rem");
         HorizontalLayout cabecera = new HorizontalLayout(titulo, crearBotonesAcciones(presupuesto));
         cabecera.setWidthFull();
         cabecera.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
         cabecera.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.CENTER);
 
-        Span detalleGastado = new Span("Gastado: " + Utilidades.formatoDinero(gastado) + " de "
+        Span detalleGastado = new Span(Utilidades.texto("Gastado: ", "Spent: ")
+                + Utilidades.formatoDinero(gastado)
+                + Utilidades.texto(" de ", " of ")
                 + Utilidades.formatoDinero(presupuesto.getValorAsignado())
                 + " · " + Utilidades.formatoPorcentaje(porcentaje));
         detalleGastado.getStyle().set("color", "#6b7280").set("line-height", "1.3");
         double disponible = presupuesto.getValorAsignado() - gastado;
         Span detalleDisponible = new Span(disponible >= 0
-                ? "Disponible: " + Utilidades.formatoDinero(disponible)
-                : "Te pasaste por: " + Utilidades.formatoDinero(Math.abs(disponible)));
+                ? Utilidades.texto("Disponible: ", "Available: ") + Utilidades.formatoDinero(disponible)
+                : Utilidades.texto("Te pasaste por: ", "Over budget by: ")
+                        + Utilidades.formatoDinero(Math.abs(disponible)));
         detalleDisponible.getStyle()
                 .set("color", disponible >= 0 ? "#166534" : "#b91c1c")
                 .set("font-weight", "600");
@@ -446,12 +508,16 @@ public class PresupuestosView extends VerticalLayout {
                 .set("--vaadin-progress-bar-value-background", colorEstado)
                 .set("--vaadin-progress-bar-background", "#e5e7eb")
                 .set("margin", "8px 0 10px");
-        barra.getElement().setAttribute("title", "Usado " + Utilidades.formatoPorcentaje(porcentaje)
-                + "; haz clic para ver los gastos");
+        barra.getElement().setAttribute("title", Utilidades.texto("Usado ", "Used ")
+                + Utilidades.formatoPorcentaje(porcentaje)
+                + Utilidades.texto("; haz clic para ver los gastos",
+                        "; click to view expenses"));
         barra.getElement().addEventListener("click", evento -> abrirDetalleGastos(presupuesto));
 
-        String estadoTexto = Presupuesto.SUPERADO.equals(estado) ? "Superado"
-                : Presupuesto.ALERTA.equals(estado) ? "Alerta" : "En orden";
+        String estadoTexto = Presupuesto.SUPERADO.equals(estado)
+                ? Utilidades.texto("Superado", "Exceeded")
+                : Presupuesto.ALERTA.equals(estado) ? Utilidades.texto("Alerta", "At risk")
+                        : Utilidades.texto("En orden", "On track");
         Span etiqueta = new Span(estadoTexto);
         etiqueta.getStyle()
                 .set("display", "inline-flex")
@@ -463,26 +529,31 @@ public class PresupuestosView extends VerticalLayout {
                         : Presupuesto.ALERTA.equals(estado) ? "#fef3c7" : "#dcfce7")
                 .set("color", Presupuesto.SUPERADO.equals(estado) ? "#b91c1c"
                         : Presupuesto.ALERTA.equals(estado) ? "#b45309" : "#166534");
-        etiqueta.getElement().setAttribute("title", "Estado del presupuesto: " + estadoTexto);
+        etiqueta.getElement().setAttribute("title",
+                Utilidades.texto("Estado del presupuesto: ", "Budget status: ") + estadoTexto);
 
         tarjeta.add(cabecera, detalle, barra, etiqueta);
         return tarjeta;
     }
 
     private HorizontalLayout crearBotonesAcciones(Presupuesto presupuesto) {
-        Button ver = Utilidades.crearBotonIcono(VaadinIcon.LIST.create(), "Ver los gastos de esta categoría");
+        Button ver = Utilidades.crearBotonIcono(VaadinIcon.LIST.create(),
+                Utilidades.texto("Ver los gastos de esta categoría", "View this category's expenses"));
         ver.addClickListener(evento -> abrirDetalleGastos(presupuesto));
-        ver.setTooltipText("Ver los gastos de esta categoría");
+        ver.setTooltipText(Utilidades.texto(
+                "Ver los gastos de esta categoría", "View this category's expenses"));
 
-        Button editar = Utilidades.crearBotonIcono(VaadinIcon.EDIT.create(), "Editar presupuesto");
+        Button editar = Utilidades.crearBotonIcono(VaadinIcon.EDIT.create(),
+                Utilidades.texto("Editar presupuesto", "Edit budget"));
         editar.addClickListener(evento -> abrirFormulario(presupuesto));
-        editar.setTooltipText("Editar presupuesto");
+        editar.setTooltipText(Utilidades.texto("Editar presupuesto", "Edit budget"));
 
         Icon iconoEliminar = VaadinIcon.TRASH.create();
         iconoEliminar.getStyle().set("color", "#dc2626");
-        Button eliminar = Utilidades.crearBotonIcono(iconoEliminar, "Eliminar presupuesto");
+        Button eliminar = Utilidades.crearBotonIcono(iconoEliminar,
+                Utilidades.texto("Eliminar presupuesto", "Delete budget"));
         eliminar.addClickListener(evento -> confirmarEliminacion(presupuesto));
-        eliminar.setTooltipText("Eliminar presupuesto");
+        eliminar.setTooltipText(Utilidades.texto("Eliminar presupuesto", "Delete budget"));
 
         HorizontalLayout acciones = new HorizontalLayout(ver, editar, eliminar);
         acciones.setSpacing(false);
@@ -501,23 +572,30 @@ public class PresupuestosView extends VerticalLayout {
         double porcentaje = presupuesto.calcularPorcentaje(gastado);
 
         Dialog detalle = new Dialog();
-        detalle.setHeaderTitle(presupuesto.getCategoria() + " · " + Utilidades.nombreMes(presupuesto.getMes()));
+        detalle.setHeaderTitle(Utilidades.nombreCategoria(presupuesto.getCategoria())
+                + " · " + Utilidades.nombreMes(presupuesto.getMes()));
         VerticalLayout contenido = new VerticalLayout();
         contenido.setPadding(false);
-        contenido.add(new Span("Gastado: " + Utilidades.formatoDinero(gastado)
-                + " de " + Utilidades.formatoDinero(presupuesto.getValorAsignado())
+        contenido.add(new Span(Utilidades.texto("Gastado: ", "Spent: ")
+                + Utilidades.formatoDinero(gastado)
+                + Utilidades.texto(" de ", " of ")
+                + Utilidades.formatoDinero(presupuesto.getValorAsignado())
                 + " (" + Utilidades.formatoPorcentaje(porcentaje) + ")"));
 
         if (gastos.isEmpty()) {
-            contenido.add(new Span("Todavía no hay gastos en esta categoría y mes."));
+            contenido.add(new Span(Utilidades.texto(
+                    "Todavía no hay gastos en esta categoría y mes.",
+                    "There are no expenses for this category and month yet.")));
         } else {
             Grid<Movimiento> tabla = new Grid<>();
-            tabla.addColumn(m -> m.getFecha().format(Utilidades.FORMATO_FECHA))
-                    .setHeader("Fecha").setAutoWidth(true);
+            tabla.addColumn(m -> Utilidades.formatoFecha(m.getFecha()))
+                    .setHeader(Utilidades.texto("Fecha", "Date")).setAutoWidth(true);
             tabla.addColumn(Movimiento::getDescripcion)
-                    .setHeader("Descripción").setAutoWidth(true).setFlexGrow(1);
+                    .setHeader(Utilidades.texto("Descripción", "Description"))
+                    .setAutoWidth(true).setFlexGrow(1);
             tabla.addColumn(m -> Utilidades.formatoDinero(m.getValor()))
-                    .setHeader("Valor").setAutoWidth(true).setTextAlign(ColumnTextAlign.END);
+                    .setHeader(Utilidades.texto("Valor", "Amount"))
+                    .setAutoWidth(true).setTextAlign(ColumnTextAlign.END);
             tabla.setItems(gastos);
             if (gastos.size() <= 6) {
                 tabla.setAllRowsVisible(true);
@@ -527,8 +605,10 @@ public class PresupuestosView extends VerticalLayout {
             contenido.add(tabla);
         }
         detalle.add(contenido);
-        Button cerrar = new Button("Cerrar", evento -> detalle.close());
-        Button irAMovimientos = new Button("Ir a Movimientos", VaadinIcon.EXCHANGE.create(), evento -> {
+        Button cerrar = new Button(Utilidades.texto("Cerrar", "Close"), evento -> detalle.close());
+        Button irAMovimientos = new Button(
+                Utilidades.texto("Ir a Movimientos", "Go to transactions"),
+                VaadinIcon.EXCHANGE.create(), evento -> {
             detalle.close();
             UI.getCurrent().navigate(MovimientosView.class);
         });
@@ -540,7 +620,9 @@ public class PresupuestosView extends VerticalLayout {
     private void copiarMesAnterior() {
         YearMonth mes = selectorMes.getValue();
         if (mes == null) {
-            Utilidades.mostrarError("Selecciona un mes antes de copiar presupuestos");
+            Utilidades.mostrarError(Utilidades.texto(
+                    "Selecciona un mes antes de copiar presupuestos",
+                    "Select a month before copying budgets"));
             return;
         }
         YearMonth anterior = mes.minusMonths(1);
@@ -548,23 +630,41 @@ public class PresupuestosView extends VerticalLayout {
                 .filter(p -> p.getMes().equals(anterior))
                 .toList();
         if (delMesAnterior.isEmpty()) {
-            Utilidades.mostrarError("No hay presupuestos en " + Utilidades.nombreMes(anterior) + " para copiar");
+            Utilidades.mostrarError(Utilidades.texto("No hay presupuestos en ",
+                    "There are no budgets in ") + Utilidades.nombreMes(anterior)
+                    + Utilidades.texto(" para copiar", " to copy"));
             return;
         }
 
-        List<Presupuesto> originales = new ArrayList<>(presupuestos);
-        for (Presupuesto presupuesto : delMesAnterior) {
-            presupuestos.add(new Presupuesto(mes, presupuesto.getCategoria(), presupuesto.getValorAsignado()));
+        boolean yaExisteDestino = delMesAnterior.stream()
+                .anyMatch(origen -> presupuestos.stream()
+                        .anyMatch(destino -> destino.getMes().equals(mes)
+                                && destino.getCategoria().equals(origen.getCategoria())));
+        if (yaExisteDestino) {
+            Utilidades.mostrarError(Utilidades.texto(
+                    "Ya hay presupuestos para una o más categorías en ",
+                    "Budgets already exist for one or more categories in ")
+                    + Utilidades.nombreMes(mes));
+            return;
         }
+
+        List<Presupuesto> copiados = delMesAnterior.stream()
+                .map(presupuesto -> new Presupuesto(
+                        mes, presupuesto.getCategoria(), presupuesto.getValorAsignado()))
+                .toList();
+        copiados.forEach(presupuesto -> presupuesto.setUsuario(usuarioActual));
         try {
-            gestor.guardarPresupuestos(presupuestos);
+            presupuestoRepository.saveAll(copiados);
+            presupuestos = presupuestoRepository.findAllByUsuario_Id(usuarioActual.getId());
             estadoFiltrado = null;
             renderizarPresupuestos();
-            Utilidades.mostrarExito(delMesAnterior.size() + " presupuestos copiados de "
+            Utilidades.mostrarExito(delMesAnterior.size()
+                    + Utilidades.texto(" presupuestos copiados de ", " budgets copied from ")
                     + Utilidades.nombreMes(anterior));
-        } catch (IOException | IllegalArgumentException e) {
-            presupuestos = originales;
-            Utilidades.mostrarError("No se pudieron copiar los presupuestos: " + e.getMessage());
+        } catch (DataAccessException | IllegalArgumentException e) {
+            Utilidades.mostrarError(Utilidades.texto(
+                    "No se pudieron copiar los presupuestos: ",
+                    "Could not copy the budgets: ") + e.getMessage());
         }
     }
 
@@ -574,12 +674,12 @@ public class PresupuestosView extends VerticalLayout {
         campoCategoria.setReadOnly(presupuesto != null);
         campoMes.setInvalid(false);
         if (presupuesto == null) {
-            formulario.setHeaderTitle("Nuevo presupuesto");
+            formulario.setHeaderTitle(Utilidades.texto("Nuevo presupuesto", "New budget"));
             campoMes.setValue(selectorMes.getValue());
             campoCategoria.clear();
             campoValor.clear();
         } else {
-            formulario.setHeaderTitle("Editar presupuesto");
+            formulario.setHeaderTitle(Utilidades.texto("Editar presupuesto", "Edit budget"));
             campoMes.setValue(presupuesto.getMes());
             campoCategoria.setValue(presupuesto.getCategoria());
             campoValor.setValue(presupuesto.getValorAsignado());
@@ -594,11 +694,14 @@ public class PresupuestosView extends VerticalLayout {
         boolean categoriaInvalida = campoCategoria.getValue() == null || campoCategoria.getValue().isBlank();
         boolean valorInvalido = campoValor.getValue() == null || !Double.isFinite(campoValor.getValue())
                 || campoValor.getValue() <= 0;
-        campoMes.setErrorMessage("Debes elegir un mes");
+        campoMes.setErrorMessage(Utilidades.texto("Debes elegir un mes", "Choose a month"));
         campoMes.setInvalid(mesInvalido);
-        campoCategoria.setErrorMessage("Debes elegir una categoría");
+        campoCategoria.setErrorMessage(Utilidades.texto(
+                "Debes elegir una categoría", "Choose a category"));
         campoCategoria.setInvalid(categoriaInvalida);
-        campoValor.setErrorMessage("El presupuesto debe ser mayor que cero");
+        campoValor.setErrorMessage(Utilidades.texto(
+                "El presupuesto debe ser mayor que cero",
+                "Budget amount must be greater than zero"));
         campoValor.setInvalid(valorInvalido);
         if (mesInvalido || categoriaInvalida || valorInvalido) {
             return;
@@ -611,12 +714,17 @@ public class PresupuestosView extends VerticalLayout {
                         && p.getMes().equals(mes)
                         && p.getCategoria().equals(campoCategoria.getValue()));
         if (categoriaDuplicada) {
-            campoCategoria.setErrorMessage("Ya existe un presupuesto para esta categoría y este mes");
+            campoCategoria.setErrorMessage(Utilidades.texto(
+                    "Ya existe un presupuesto para esta categoría y este mes",
+                    "A budget already exists for this category and month"));
             campoCategoria.setInvalid(true);
             return;
         }
 
-        Presupuesto nuevo = new Presupuesto(mes, campoCategoria.getValue(), campoValor.getValue());
+        Integer id = presupuestoEnEdicion == null ? null : presupuestoEnEdicion.getId();
+        Presupuesto nuevo = new Presupuesto(
+                id, mes, campoCategoria.getValue(), campoValor.getValue());
+        nuevo.setUsuario(usuarioActual);
         try {
             nuevo.validar();
         } catch (IllegalArgumentException e) {
@@ -624,59 +732,68 @@ public class PresupuestosView extends VerticalLayout {
             return;
         }
 
-        List<Presupuesto> originales = new ArrayList<>(presupuestos);
-        if (presupuestoEnEdicion == null) {
-            presupuestos.add(nuevo);
-        } else {
-            int indice = presupuestos.indexOf(presupuestoEnEdicion);
-            if (indice < 0) {
-                Utilidades.mostrarError("El presupuesto ya no está disponible. Recarga la página.");
-                return;
-            }
-            presupuestos.set(indice, nuevo);
+        if (presupuestoEnEdicion != null && presupuestoRepository.findByIdAndUsuario_Id(
+                presupuestoEnEdicion.getId(), usuarioActual.getId()).isEmpty()) {
+            Utilidades.mostrarError(Utilidades.texto(
+                    "El presupuesto ya no está disponible. Recarga la página.",
+                    "This budget is no longer available. Reload the page."));
+            return;
         }
 
         try {
-            gestor.guardarPresupuestos(presupuestos);
+            presupuestoRepository.save(nuevo);
+            presupuestos = presupuestoRepository.findAllByUsuario_Id(usuarioActual.getId());
             formulario.close();
             estadoFiltrado = null;
             actualizarMeses(nuevo.getMes());
             renderizarPresupuestos();
-            Utilidades.mostrarExito(presupuestoEnEdicion == null ? "Presupuesto creado" : "Presupuesto actualizado");
-        } catch (IOException | IllegalArgumentException e) {
-            presupuestos = originales;
-            Utilidades.mostrarError("No se pudo guardar el presupuesto: " + e.getMessage());
+            Utilidades.mostrarExito(presupuestoEnEdicion == null
+                    ? Utilidades.texto("Presupuesto creado", "Budget created")
+                    : Utilidades.texto("Presupuesto actualizado", "Budget updated"));
+        } catch (DataAccessException | IllegalArgumentException e) {
+            Utilidades.mostrarError(Utilidades.texto(
+                    "No se pudo guardar el presupuesto: ",
+                    "Could not save the budget: ") + e.getMessage());
         }
     }
 
     private void confirmarEliminacion(Presupuesto presupuesto) {
         ConfirmDialog dialogo = new ConfirmDialog();
-        dialogo.setHeader("Eliminar presupuesto");
-        dialogo.setText("¿Seguro que quieres eliminar el presupuesto de " + presupuesto.getCategoria()
-                + " para " + Utilidades.nombreMes(presupuesto.getMes()) + "?");
+        dialogo.setHeader(Utilidades.texto("Eliminar presupuesto", "Delete budget"));
+        dialogo.setText(Utilidades.estaEnIngles()
+                ? "Delete the budget for " + Utilidades.nombreCategoria(presupuesto.getCategoria())
+                        + " in " + Utilidades.nombreMes(presupuesto.getMes()) + "?"
+                : "¿Seguro que quieres eliminar el presupuesto de "
+                        + Utilidades.nombreCategoria(presupuesto.getCategoria())
+                        + " para " + Utilidades.nombreMes(presupuesto.getMes()) + "?");
         dialogo.setCancelable(true);
-        dialogo.setCancelText("Cancelar");
-        dialogo.setConfirmText("Eliminar");
+        dialogo.setCancelText(Utilidades.texto("Cancelar", "Cancel"));
+        dialogo.setConfirmText(Utilidades.texto("Eliminar", "Delete"));
         dialogo.setConfirmButtonTheme("error primary");
         dialogo.addConfirmListener(evento -> eliminarPresupuesto(presupuesto));
         dialogo.open();
     }
 
     private void eliminarPresupuesto(Presupuesto presupuesto) {
-        List<Presupuesto> originales = new ArrayList<>(presupuestos);
-        if (!presupuestos.remove(presupuesto)) {
-            Utilidades.mostrarError("El presupuesto ya no está disponible. Recarga la página.");
+        Presupuesto presupuestoPropio = presupuestoRepository.findByIdAndUsuario_Id(
+                presupuesto.getId(), usuarioActual.getId()).orElse(null);
+        if (presupuestoPropio == null) {
+            Utilidades.mostrarError(Utilidades.texto(
+                    "El presupuesto ya no está disponible. Recarga la página.",
+                    "This budget is no longer available. Reload the page."));
             return;
         }
 
         try {
-            gestor.guardarPresupuestos(presupuestos);
+            presupuestoRepository.delete(presupuestoPropio);
+            presupuestos = presupuestoRepository.findAllByUsuario_Id(usuarioActual.getId());
             actualizarMeses(selectorMes.getValue());
             renderizarPresupuestos();
-            Utilidades.mostrarExito("Presupuesto eliminado");
-        } catch (IOException | IllegalArgumentException e) {
-            presupuestos = originales;
-            Utilidades.mostrarError("No se pudo eliminar el presupuesto: " + e.getMessage());
+            Utilidades.mostrarExito(Utilidades.texto("Presupuesto eliminado", "Budget deleted"));
+        } catch (DataAccessException e) {
+            Utilidades.mostrarError(Utilidades.texto(
+                    "No se pudo eliminar el presupuesto: ",
+                    "Could not delete the budget: ") + e.getMessage());
         }
     }
 }

@@ -1,8 +1,10 @@
 package com.proyecto.gastos.com.proyecto;
 
-import com.proyecto.gastos.com.proyecto.archivos.GestorArchivos;
 import com.proyecto.gastos.com.proyecto.modelo.Movimiento;
 import com.proyecto.gastos.com.proyecto.modelo.Presupuesto;
+import com.proyecto.gastos.com.proyecto.repositorio.MovimientoRepository;
+import com.proyecto.gastos.com.proyecto.repositorio.PresupuestoRepository;
+import com.proyecto.gastos.com.proyecto.servicio.UsuarioActualService;
 import com.proyecto.gastos.com.proyecto.vistas.Tarjeta;
 import com.proyecto.gastos.com.proyecto.vistas.Utilidades;
 import com.vaadin.flow.component.UI;
@@ -20,22 +22,20 @@ import com.vaadin.flow.component.progressbar.ProgressBar;
 import com.vaadin.flow.component.shared.Tooltip;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import java.io.IOException;
+import jakarta.annotation.security.PermitAll;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 
 @Route(value = "analisis", layout = MainLayout.class)
 @PageTitle("Análisis | Control de Gastos")
+@PermitAll
 public class AnalisisView extends VerticalLayout {
 
     private static final int ALTURA_GRAFICO = 200;
-    private static final Locale COLOMBIA = Locale.forLanguageTag("es-CO");
-
     private final LocalDate hoy = LocalDate.now();
     private final YearMonth mesActual = YearMonth.from(hoy);
     private final int diasTranscurridos = hoy.getDayOfMonth();
@@ -45,26 +45,18 @@ public class AnalisisView extends VerticalLayout {
     private final double gastadoMesActual;
     private final double proyeccionTotal;
 
-    public AnalisisView(GestorArchivos gestor) {
+    public AnalisisView(MovimientoRepository movimientoRepository,
+            PresupuestoRepository presupuestoRepository,
+            UsuarioActualService usuarioActualService) {
         setSizeFull();
         setPadding(true);
         setSpacing(true);
         setAlignItems(Alignment.CENTER);
         getStyle().set("background-color", "#f4f5f7");
 
-        List<Movimiento> movimientosCargados;
-        List<Presupuesto> presupuestosCargados;
-        try {
-            movimientosCargados = gestor.cargarMovimientos();
-            presupuestosCargados = gestor.cargarPresupuestos();
-        } catch (IOException e) {
-            Utilidades.mostrarError("No se pudieron cargar los datos para el análisis: "
-                    + e.getMessage());
-            movimientosCargados = List.of();
-            presupuestosCargados = List.of();
-        }
-        movimientos = movimientosCargados;
-        presupuestos = presupuestosCargados;
+        int usuarioId = usuarioActualService.obtener().getId();
+        movimientos = movimientoRepository.findAllByUsuario_Id(usuarioId);
+        presupuestos = presupuestoRepository.findAllByUsuario_Id(usuarioId);
         gastadoMesActual = gastosDelMes(mesActual);
         proyeccionTotal = proyectar(gastadoMesActual);
 
@@ -74,6 +66,7 @@ public class AnalisisView extends VerticalLayout {
         contenido.setMaxWidth("1200px");
         contenido.setPadding(false);
         contenido.setSpacing(true);
+        contenido.getStyle().set("margin", "0 auto");
         add(contenido);
     }
 
@@ -101,11 +94,12 @@ public class AnalisisView extends VerticalLayout {
     }
 
     private Div crearEncabezado() {
-        H2 titulo = new H2("Análisis");
+        H2 titulo = new H2(Utilidades.texto("Análisis", "Analysis"));
         titulo.getStyle().set("margin", "0");
 
-        Paragraph subtitulo = new Paragraph(
-                "Compara tus gastos de los últimos 6 meses y mira cómo cerrarás el mes actual.");
+        Paragraph subtitulo = new Paragraph(Utilidades.texto(
+                "Compara tus gastos de los últimos 6 meses y mira cómo cerrarás el mes actual.",
+                "Compare your spending over the last 6 months and see how this month may end."));
         subtitulo.getStyle().set("margin", "0").set("color", "#6b7280");
         return new Div(titulo, subtitulo);
     }
@@ -142,7 +136,9 @@ public class AnalisisView extends VerticalLayout {
         for (int i = 0; i < meses.size(); i++) {
             grafico.add(crearColumna(meses.get(i), gastos.get(i), maximo));
         }
-        return new Tarjeta(crearTitulo("Gasto de los últimos 6 meses"), grafico, crearLeyenda());
+        return new Tarjeta(crearTitulo(Utilidades.texto(
+                "Gasto de los últimos 6 meses", "Spending over the last 6 months")),
+                grafico, crearLeyenda());
     }
 
     private Div crearColumna(YearMonth mes, double gasto, double maximo) {
@@ -184,11 +180,15 @@ public class AnalisisView extends VerticalLayout {
         columna.add(etiqueta);
 
         String ayuda = enCurso
-                ? Utilidades.nombreMes(mes) + " (en curso): gastado "
-                        + Utilidades.formatoDinero(gasto) + " hasta hoy. Proyección al cierre: "
+                ? Utilidades.nombreMes(mes)
+                        + Utilidades.texto(" (en curso): gastado ", " (in progress): spent ")
+                        + Utilidades.formatoDinero(gasto)
+                        + Utilidades.texto(" hasta hoy. Proyección al cierre: ",
+                                " so far. Projected month-end spending: ")
                         + Utilidades.formatoDinero(proyeccionTotal)
                 : Utilidades.nombreMes(mes) + ": "
-                        + Utilidades.formatoDinero(gasto) + " en gastos";
+                        + Utilidades.formatoDinero(gasto)
+                        + Utilidades.texto(" en gastos", " spent");
         Tooltip.forComponent(columna).withText(ayuda).withPosition(Tooltip.TooltipPosition.TOP);
         return columna;
     }
@@ -219,20 +219,24 @@ public class AnalisisView extends VerticalLayout {
     }
 
     private String etiquetaMes(YearMonth mes) {
-        String corto = mes.getMonth().getDisplayName(TextStyle.SHORT, COLOMBIA).replace(".", "");
+        var locale = Utilidades.localeActual();
+        String corto = mes.getMonth().getDisplayName(TextStyle.SHORT, locale).replace(".", "");
         corto = corto.substring(0, Math.min(3, corto.length()));
-        corto = corto.substring(0, 1).toUpperCase() + corto.substring(1);
+        corto = corto.substring(0, 1).toUpperCase(locale) + corto.substring(1);
         return corto + " " + (mes.getYear() % 100);
     }
 
     private String formatoCorto(double valor) {
+        var locale = Utilidades.localeActual();
+        String simbolo = Utilidades.simboloMoneda();
         if (valor >= 1_000_000) {
-            return String.format(COLOMBIA, "$ %.1f M", valor / 1_000_000);
+            return simbolo + " " + String.format(locale, "%.1f M", valor / 1_000_000);
         }
         if (valor >= 1_000) {
-            return String.format(COLOMBIA, "$ %.0f mil", valor / 1_000);
+            String unidad = "en".equals(locale.getLanguage()) ? "k" : "mil";
+            return simbolo + " " + String.format(locale, "%.0f %s", valor / 1_000, unidad);
         }
-        return "$ " + Math.round(valor);
+        return simbolo + " " + Math.round(valor);
     }
 
     private Div crearLeyenda() {
@@ -242,14 +246,18 @@ public class AnalisisView extends VerticalLayout {
         }
 
         Div muestras = new Div(
-                crearItemLeyenda("Gastado", false),
-                crearItemLeyenda("Proyección al cierre del mes en curso", true));
+                crearItemLeyenda(Utilidades.texto("Gastado", "Spent"), false),
+                crearItemLeyenda(Utilidades.texto(
+                        "Proyección al cierre del mes en curso",
+                        "Projected month-end spending"), true));
         muestras.getStyle()
                 .set("display", "flex")
                 .set("flex-wrap", "wrap")
                 .set("gap", "20px");
 
-        Span promedio = new Span("Promedio de los 5 meses anteriores: "
+        Span promedio = new Span(Utilidades.texto(
+                "Promedio de los 5 meses anteriores: ",
+                "Average of the previous 5 months: ")
                 + Utilidades.formatoDinero(suma / 5));
         promedio.getStyle()
                 .set("display", "block")
@@ -285,23 +293,30 @@ public class AnalisisView extends VerticalLayout {
 
     private Tarjeta crearTarjetaProyeccion() {
         Tarjeta tarjeta = new Tarjeta(
-                crearTitulo("Proyección de cierre de " + Utilidades.nombreMes(mesActual)));
-        Paragraph explicacion = new Paragraph("Hoy es el día " + diasTranscurridos
-                + " de " + diasDelMes + ". Si sigues gastando al mismo ritmo diario que llevas, "
-                + "así cerrará el mes.");
+                crearTitulo(Utilidades.texto("Proyección de cierre de ",
+                        "Month-end projection for ") + Utilidades.nombreMes(mesActual)));
+        Paragraph explicacion = new Paragraph(Utilidades.estaEnIngles()
+                ? "Today is day " + diasTranscurridos + " of " + diasDelMes
+                        + ". If you keep spending at the same daily rate, this is how the month may end."
+                : "Hoy es el día " + diasTranscurridos + " de " + diasDelMes
+                        + ". Si sigues gastando al mismo ritmo diario que llevas, así cerrará el mes.");
         explicacion.getStyle().set("color", "#6b7280").set("margin", "0 0 16px");
 
         double promedioDiario = gastadoMesActual / diasTranscurridos;
         Div indicadores = new Div(
-                Utilidades.crearIndicador("Gastado hasta hoy",
+                Utilidades.crearIndicador(Utilidades.texto("Gastado hasta hoy", "Spent so far"),
                         new Span(Utilidades.formatoDinero(gastadoMesActual)), "#2563eb",
-                        "Total de gastos del mes hasta hoy"),
-                Utilidades.crearIndicador("Promedio diario",
+                        Utilidades.texto("Total de gastos del mes hasta hoy",
+                                "Total expenses this month so far")),
+                Utilidades.crearIndicador(Utilidades.texto("Promedio diario", "Daily average"),
                         new Span(Utilidades.formatoDinero(promedioDiario)), "#6b7280",
-                        "Lo gastado hasta hoy dividido entre los días transcurridos"),
-                Utilidades.crearIndicador("Proyección al cierre",
+                        Utilidades.texto(
+                                "Lo gastado hasta hoy dividido entre los días transcurridos",
+                                "Amount spent so far divided by days elapsed")),
+                Utilidades.crearIndicador(Utilidades.texto("Proyección al cierre", "Month-end projection"),
                         new Span(Utilidades.formatoDinero(proyeccionTotal)), "#f59e0b",
-                        "Promedio diario multiplicado por los días del mes"));
+                        Utilidades.texto("Promedio diario multiplicado por los días del mes",
+                                "Daily average multiplied by the number of days in the month")));
         indicadores.setWidthFull();
         indicadores.getStyle()
                 .set("display", "flex")
@@ -350,10 +365,14 @@ public class AnalisisView extends VerticalLayout {
     }
 
     private Div crearMensajeSinPresupuestos() {
-        Span texto = new Span("No hay presupuestos para este mes, así que no se puede comparar "
-                + "la proyección. Crea los presupuestos para ver qué categorías están en riesgo.");
+        Span texto = new Span(Utilidades.texto(
+                "No hay presupuestos para este mes, así que no se puede comparar "
+                        + "la proyección. Crea los presupuestos para ver qué categorías están en riesgo.",
+                "There are no budgets for this month, so the projection cannot be compared. "
+                        + "Create budgets to see which categories may be at risk."));
         texto.getStyle().set("color", "#6b7280");
-        Button botonIr = new Button("Ir a Presupuestos", VaadinIcon.WALLET.create(),
+        Button botonIr = new Button(Utilidades.texto("Ir a Presupuestos", "Go to budgets"),
+                VaadinIcon.WALLET.create(),
                 evento -> UI.getCurrent().navigate(PresupuestosView.class));
         Utilidades.estiloPrincipal(botonIr);
 
@@ -376,17 +395,25 @@ public class AnalisisView extends VerticalLayout {
                 .set("margin-bottom", "16px");
         if (!superaran.isEmpty()) {
             avisos.add(Utilidades.crearAviso(VaadinIcon.EXCLAMATION_CIRCLE,
-                    "A este ritmo superarás el presupuesto en: " + String.join(", ", superaran),
+                    Utilidades.texto("A este ritmo superarás el presupuesto en: ",
+                            "At this rate, you will exceed the budget for: ")
+                            + String.join(", ", superaran.stream()
+                                    .map(Utilidades::nombreCategoria).toList()),
                     "#fee2e2", "#991b1b"));
         }
         if (!cercanas.isEmpty()) {
             avisos.add(Utilidades.crearAviso(VaadinIcon.WARNING,
-                    "A este ritmo quedarás por encima del 80 % en: " + String.join(", ", cercanas),
+                    Utilidades.texto("A este ritmo quedarás por encima del 80 % en: ",
+                            "At this rate, spending will exceed 80% for: ")
+                            + String.join(", ", cercanas.stream()
+                                    .map(Utilidades::nombreCategoria).toList()),
                     "#fef3c7", "#92400e"));
         }
         if (superaran.isEmpty() && cercanas.isEmpty()) {
             avisos.add(Utilidades.crearAviso(VaadinIcon.CHECK_CIRCLE,
-                    "Vas bien: a este ritmo ninguna categoría superará su presupuesto",
+                    Utilidades.texto(
+                            "Vas bien: a este ritmo ninguna categoría superará su presupuesto",
+                            "On track: at this rate, no category will exceed its budget"),
                     "#dcfce7", "#166534"));
         }
         return avisos;
@@ -396,7 +423,7 @@ public class AnalisisView extends VerticalLayout {
             Presupuesto presupuesto, double gastado, double proyeccion,
             double porcentaje, String estado) {
         String color = Utilidades.colorDelEstado(estado);
-        Span nombre = new Span(presupuesto.getCategoria());
+        Span nombre = new Span(Utilidades.nombreCategoria(presupuesto.getCategoria()));
         nombre.getStyle().set("font-weight", "600").set("font-size", "1.05rem");
 
         Span veredicto = new Span();
@@ -405,11 +432,11 @@ public class AnalisisView extends VerticalLayout {
                 .set("font-weight", "600")
                 .set("color", color);
         if (Presupuesto.SUPERADO.equals(estado)) {
-            veredicto.setText("Superará el presupuesto");
+            veredicto.setText(Utilidades.texto("Superará el presupuesto", "Will exceed budget"));
         } else if (Presupuesto.ALERTA.equals(estado)) {
-            veredicto.setText("Quedará cerca del límite");
+            veredicto.setText(Utilidades.texto("Quedará cerca del límite", "Near the limit"));
         } else {
-            veredicto.setText("En orden");
+            veredicto.setText(Utilidades.texto("En orden", "On track"));
         }
 
         HorizontalLayout cabecera = new HorizontalLayout(nombre, veredicto);
@@ -418,9 +445,12 @@ public class AnalisisView extends VerticalLayout {
         cabecera.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.CENTER);
         cabecera.getStyle().set("flex-wrap", "wrap");
 
-        Span detalle = new Span("Gastado: " + Utilidades.formatoDinero(gastado)
-                + " · Proyección: " + Utilidades.formatoDinero(proyeccion)
-                + " de " + Utilidades.formatoDinero(presupuesto.getValorAsignado())
+        Span detalle = new Span(Utilidades.texto("Gastado: ", "Spent: ")
+                + Utilidades.formatoDinero(gastado)
+                + Utilidades.texto(" · Proyección: ", " · Projected: ")
+                + Utilidades.formatoDinero(proyeccion)
+                + Utilidades.texto(" de ", " of ")
+                + Utilidades.formatoDinero(presupuesto.getValorAsignado())
                 + " (" + Utilidades.formatoPorcentaje(porcentaje) + ")");
         detalle.getStyle()
                 .set("display", "block")
@@ -435,8 +465,10 @@ public class AnalisisView extends VerticalLayout {
                 .set("--vaadin-progress-bar-background", "#e5e7eb")
                 .set("--vaadin-progress-bar-value-background", color);
         Tooltip.forComponent(barra)
-                .withText("A este ritmo usarás el "
-                        + Utilidades.formatoPorcentaje(porcentaje) + " del presupuesto")
+                .withText(Utilidades.texto("A este ritmo usarás el ",
+                        "At this rate you will use ")
+                        + Utilidades.formatoPorcentaje(porcentaje)
+                        + Utilidades.texto(" del presupuesto", " of the budget"))
                 .withPosition(Tooltip.TooltipPosition.TOP);
 
         Div fila = new Div(cabecera, detalle, barra);
@@ -456,13 +488,19 @@ public class AnalisisView extends VerticalLayout {
                     .set("font-weight", "600")
                     .set("font-size", "0.9rem");
             if (disponible <= 0) {
-                consejo.setText("Ya superaste el presupuesto de este mes.");
+                consejo.setText(Utilidades.texto(
+                        "Ya superaste el presupuesto de este mes.",
+                        "You have already exceeded this month's budget."));
                 consejo.getStyle().set("color", "#991b1b");
                 fila.add(consejo);
             } else if (diasRestantes > 0) {
-                consejo.setText("Para no pasarte, gasta máximo "
-                        + Utilidades.formatoDinero(disponible / diasRestantes)
-                        + " al día en los " + diasRestantes + " días que quedan.");
+                consejo.setText(Utilidades.estaEnIngles()
+                        ? "To stay within budget, spend at most "
+                                + Utilidades.formatoDinero(disponible / diasRestantes)
+                                + " per day for the remaining " + diasRestantes + " days."
+                        : "Para no pasarte, gasta máximo "
+                                + Utilidades.formatoDinero(disponible / diasRestantes)
+                                + " al día en los " + diasRestantes + " días que quedan.");
                 consejo.getStyle().set("color", "#92400e");
                 fila.add(consejo);
             }

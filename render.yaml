@@ -1,0 +1,53 @@
+databases:
+  - name: control-gastos-db
+    databaseName: control_gastos
+    user: control_gastos
+    plan: free
+    region: oregon
+
+services:
+  - type: web
+    name: control-gastos
+    runtime: docker
+    dockerfilePath: ./control-gastos/Dockerfile
+    dockerContext: ./control-gastos
+    plan: free
+    region: oregon
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_HOST
+        fromDatabase:
+          name: control-gastos-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: control-gastos-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: control-gastos-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: control-gastos-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: control-gastos-db
+          property: password
+      - key: DB_SSL_MODE
+        value: require
+      - key: REGISTRATION_CODE
+        generateValue: true
+      - key: APP_BASE_URL
+        value: https://control-gastos.onrender.com
+      - key: MAIL_HOST
+        value: ""
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        value: ""
+      - key: MAIL_PASSWORD
+        value: ""
+      - key: MAIL_FROM
+        value: no-reply@control-gastos.local
