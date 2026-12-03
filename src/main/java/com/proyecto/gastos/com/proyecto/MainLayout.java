@@ -34,12 +34,14 @@ import com.vaadin.flow.server.StreamResource;
 import com.vaadin.flow.dom.Element;
 import com.vaadin.flow.server.VaadinServletRequest;
 import com.vaadin.flow.server.VaadinServletResponse;
+import jakarta.annotation.security.PermitAll;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.mail.MailException;
 import org.springframework.dao.DataAccessException;
 
+@PermitAll
 public class MainLayout extends AppLayout {
 
     private final PreferenciasRegionalesService preferenciasRegionalesService;
