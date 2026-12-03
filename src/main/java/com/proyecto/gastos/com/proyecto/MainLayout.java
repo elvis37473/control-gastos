@@ -172,6 +172,7 @@ public class MainLayout extends AppLayout {
         preferenciasRegionalesService.aplicarPreferencias(usuarioActual);
         createHeader();
         createNavigation();
+        setDrawerOpened(true);
         agregarEstilos();
         recordarColor();
         recordarTema();
