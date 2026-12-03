@@ -554,7 +554,7 @@ public class MainLayout extends AppLayout {
 
         SideNav navigation = new SideNav();
         navigation.getStyle().set("padding", "8px");
-        navigation.addItem(new SideNavItem(ingles ? "Transactions" : "Movimientos", MovimientosView.class,
+        navigation.addItem(new SideNavItem("Movimientos", MovimientosView.class,
                 VaadinIcon.EXCHANGE.create()));
         navigation.addItem(new SideNavItem(ingles ? "Budgets" : "Presupuestos", PresupuestosView.class,
                 VaadinIcon.WALLET.create()));

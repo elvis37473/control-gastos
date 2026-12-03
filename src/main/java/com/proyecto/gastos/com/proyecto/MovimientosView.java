@@ -119,7 +119,7 @@ public class MovimientosView extends VerticalLayout {
     }
 
     private HorizontalLayout crearEncabezado() {
-        H2 titulo = new H2(Utilidades.texto("Movimientos", "Transactions"));
+        H2 titulo = new H2("Movimientos");
         titulo.getStyle()
                 .set("margin", "0")
                 .set("color", Utilidades.TEXTO);
@@ -163,7 +163,7 @@ public class MovimientosView extends VerticalLayout {
                         Utilidades.texto("Balance disponible", "Available balance"),
                         valorSaldo, "#2563eb", Utilidades.texto("Ingresos menos gastos", "Income minus expenses")),
                 Utilidades.crearTarjetaEstadistica(VaadinIcon.LIST,
-                        Utilidades.texto("Movimientos", "Transactions"),
+                        "Movimientos",
                         valorCantidad, "#7c3aed",
                         Utilidades.texto("Cantidad de movimientos que se ven en la tabla",
                                 "Number of transactions shown in the table")));
