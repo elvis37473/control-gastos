@@ -56,9 +56,6 @@ public class RegistroView extends VerticalLayout {
                 preferenciasRegionalesService.idiomaSugerido(localeNavegador),
                 preferenciasRegionalesService.paisSugerido(localeNavegador),
                 this::cambiarIdioma);
-        selectorRegional.setWidthFull();
-        selectorRegional.setMaxWidth("360px");
-        selectorRegional.getStyle().set("box-sizing", "border-box");
         addClassName("registro-layout");
         setSizeFull();
         setPadding(false);
@@ -94,18 +91,10 @@ public class RegistroView extends VerticalLayout {
         FormLayout formulario = new FormLayout(
                 nombreUsuario, correo,
                 contrasena, confirmarContrasena);
-        formulario.addClassName("registro-formulario");
         formulario.setWidthFull();
         formulario.setMaxWidth("360px");
         formulario.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
-        formulario.getStyle()
-                .set("width", "360px")
-                .set("max-width", "360px")
-                .set("gap", "14px")
-                .set("margin", "0")
-                .set("padding", "0")
-                .set("align-self", "center")
-                .set("box-sizing", "border-box");
+        formulario.getStyle().set("gap", "14px");
 
         botonRegistrar.getStyle()
                 .set("margin", "0")
@@ -122,50 +111,35 @@ public class RegistroView extends VerticalLayout {
                 .set("min-height", "24px")
                 .set("line-height", "24px")
                 .set("padding", "0")
-                .set("margin", "0 auto")
+                .set("margin", "0")
                 .set("text-align", "center")
                 .set("align-self", "center")
-                .set("position", "static")
-                .set("transform", "none")
                 .set("box-sizing", "border-box");
-        HorizontalLayout enlacePrincipal = new HorizontalLayout(iniciarSesion);
-        enlacePrincipal.setWidthFull();
-        enlacePrincipal.setPadding(false);
-        enlacePrincipal.setSpacing(false);
-        enlacePrincipal.setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
-        enlacePrincipal.setAlignItems(FlexComponent.Alignment.CENTER);
-        enlacePrincipal.addClassName("enlace-iniciar-sesion");
-        enlacePrincipal.getStyle()
-                .set("display", "flex")
-                .set("width", "100%")
-                .set("justify-content", "center")
-                .set("margin-top", "6px")
-                .set("box-sizing", "border-box");
-        VerticalLayout acciones = new VerticalLayout(botonRegistrar, enlacePrincipal);
+        VerticalLayout acciones = new VerticalLayout(botonRegistrar);
         acciones.setWidthFull();
         acciones.setMaxWidth("360px");
         acciones.setPadding(false);
         acciones.setSpacing(false);
         acciones.getStyle().set("margin-top", "2px");
+        VerticalLayout enlacePrincipal = new VerticalLayout(iniciarSesion);
+        enlacePrincipal.setWidthFull();
+        enlacePrincipal.setMaxWidth("360px");
+        enlacePrincipal.setPadding(false);
+        enlacePrincipal.setSpacing(false);
+        enlacePrincipal.setAlignItems(FlexComponent.Alignment.CENTER);
+        enlacePrincipal.addClassName("enlace-iniciar-sesion");
+        enlacePrincipal.getStyle()
+                .set("margin-top", "6px")
+                .set("box-sizing", "border-box");
 
         avisoDatos.setWidthFull();
-        avisoDatos.addClassName("registro-descripcion");
-        avisoDatos.getStyle()
-                .set("max-width", "360px")
-                .set("margin", "0")
-                .set("text-align", "left");
-        titulo.addClassName("registro-titulo");
-        titulo.getStyle()
-                .set("width", "100%")
-                .set("max-width", "360px")
-                .set("margin", "0")
-                .set("text-align", "center");
-        titulo.getStyle().set("align-self", "center");
+        avisoDatos.getStyle().set("max-width", "360px").set("margin", "0");
+        titulo.getStyle().set("margin", "0");
         marcaAutenticacion = Utilidades.crearMarcaAutenticacion(
                 selectorRegional.getLanguageCode());
         tarjeta = new VerticalLayout(
                 marcaAutenticacion, selectorRegional, titulo, avisoDatos,
-                formulario, acciones);
+                formulario, acciones, enlacePrincipal);
         tarjeta.addClassName("panel-autenticacion");
         tarjeta.setWidthFull();
         tarjeta.setMaxWidth("460px");

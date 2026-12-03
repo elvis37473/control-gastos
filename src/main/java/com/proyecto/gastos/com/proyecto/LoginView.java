@@ -27,7 +27,7 @@ public class LoginView extends VerticalLayout implements BeforeEnterObserver {
     private final PreferenciasRegionalesService preferenciasRegionalesService;
     private final LoginForm formulario = new LoginForm();
     private final Anchor crearCuenta = new Anchor("registro");
-    private final Span textoRegistro = new Span();
+    private final Span textoInvitacion = new Span();
     private final SelectorRegional selectorRegional;
     private final VerticalLayout tarjeta;
     private HorizontalLayout marcaAutenticacion;
@@ -57,10 +57,10 @@ public class LoginView extends VerticalLayout implements BeforeEnterObserver {
 
         crearCuenta.setText("Crear una cuenta");
         crearCuenta.addClassName("enlace-autenticacion");
-        HorizontalLayout enlaceRegistro = new HorizontalLayout(textoRegistro, crearCuenta);
-        enlaceRegistro.setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
-        enlaceRegistro.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.CENTER);
-        enlaceRegistro.getStyle().set("flex-wrap", "wrap").set("gap", "6px");
+        HorizontalLayout invitacion = new HorizontalLayout(textoInvitacion, crearCuenta);
+        invitacion.setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
+        invitacion.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.CENTER);
+        invitacion.getStyle().set("flex-wrap", "wrap").set("gap", "6px");
         Anchor privacidad = new Anchor("privacidad",
                 preferenciasRegionalesService.crearLocale(
                         selectorRegional.getLanguageCode(),
@@ -72,8 +72,7 @@ public class LoginView extends VerticalLayout implements BeforeEnterObserver {
         pie.setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
         marcaAutenticacion = Utilidades.crearMarcaAutenticacion(
                 selectorRegional.getLanguageCode());
-        tarjeta = new VerticalLayout(
-                marcaAutenticacion, selectorRegional, formulario, enlaceRegistro, pie);
+        tarjeta = new VerticalLayout(marcaAutenticacion, selectorRegional, formulario, invitacion, pie);
         tarjeta.addClassName("panel-autenticacion");
         tarjeta.setWidthFull();
         tarjeta.setMaxWidth("460px");
@@ -153,7 +152,7 @@ public class LoginView extends VerticalLayout implements BeforeEnterObserver {
         i18n.setAdditionalInformation("");
         formulario.setI18n(i18n);
 
-        textoRegistro.setText(ingles ? "New here?" : "¿Aún no tienes cuenta?");
+        textoInvitacion.setText(ingles ? "New here?" : "¿Aún no tienes cuenta?");
         crearCuenta.setText(ingles ? "Create an account" : "Crear una cuenta");
         HorizontalLayout nuevaMarca = Utilidades.crearMarcaAutenticacion(
                 selectorRegional.getLanguageCode());

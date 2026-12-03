@@ -91,80 +91,6 @@ public final class Utilidades {
             .registro-layout a {
                 box-sizing: border-box;
             }
-            .registro-layout .registro-titulo {
-                width: 100%;
-                max-width: 360px;
-                margin: 0;
-                text-align: center;
-            }
-            .registro-layout .registro-descripcion,
-            .registro-layout .registro-formulario {
-                width: 100%;
-                max-width: 360px;
-                margin: 0;
-                text-align: left;
-            }
-            .registro-layout .registro-formulario {
-                width: 360px !important;
-                max-width: 360px !important;
-                margin: 0 auto !important;
-                padding: 0 !important;
-                align-self: center;
-            }
-            .registro-layout .registro-formulario > vaadin-form-item {
-                width: 360px !important;
-                max-width: 360px !important;
-                margin: 0 !important;
-                padding: 0 !important;
-                box-sizing: border-box;
-            }
-            .registro-layout .registro-formulario vaadin-text-field,
-            .registro-layout .registro-formulario vaadin-password-field,
-            .registro-layout .registro-formulario vaadin-email-field,
-            .registro-layout .registro-formulario vaadin-form-item > vaadin-text-field,
-            .registro-layout .registro-formulario vaadin-form-item > vaadin-password-field,
-            .registro-layout .registro-formulario vaadin-form-item > vaadin-email-field {
-                width: 360px !important;
-                max-width: 360px !important;
-                margin: 0 !important;
-                box-sizing: border-box;
-            }
-            .registro-layout .registro-bloque-superior,
-            .registro-layout .registro-bloque-superior > vaadin-form-layout,
-            .registro-layout .registro-bloque-superior vaadin-vertical-layout {
-                width: 100%;
-                max-width: 360px;
-                box-sizing: border-box;
-            }
-            .registro-layout .registro-bloque-superior {
-                width: 100%;
-                max-width: 360px;
-                margin: 0 auto;
-                align-self: center;
-            }
-            .registro-layout .registro-bloque-superior vaadin-form-layout,
-            .registro-layout .registro-bloque-superior vaadin-select,
-            .registro-layout .registro-bloque-superior vaadin-combo-box {
-                width: 100%;
-                max-width: 360px;
-                margin-left: 0;
-                margin-right: 0;
-                box-sizing: border-box;
-            }
-            .registro-layout .registro-formulario vaadin-form-item,
-            .registro-layout .registro-formulario vaadin-form-item::part(label),
-            .registro-layout .registro-formulario vaadin-text-field,
-            .registro-layout .registro-formulario vaadin-password-field,
-            .registro-layout .registro-formulario vaadin-email-field {
-                width: 100%;
-                text-align: left;
-            }
-            .registro-layout .registro-formulario vaadin-form-item::part(helper),
-            .registro-layout .registro-formulario vaadin-text-field::part(helper),
-            .registro-layout .registro-formulario vaadin-password-field::part(helper),
-            .registro-layout .registro-formulario vaadin-email-field::part(helper) {
-                text-align: left;
-            }
             .registro-layout vaadin-button {
                 height: 44px;
                 min-height: 44px;
@@ -183,6 +109,7 @@ public final class Utilidades {
             .registro-layout .enlace-iniciar-sesion {
                 display: flex;
                 width: 100%;
+                max-width: 360px;
                 justify-content: center;
                 align-items: center;
                 margin: 6px 0 0;
