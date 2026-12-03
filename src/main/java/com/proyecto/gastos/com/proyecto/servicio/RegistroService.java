@@ -1,6 +1,5 @@
 package com.proyecto.gastos.com.proyecto.servicio;
 
-import com.proyecto.gastos.com.proyecto.inicializacion.InicializadorDatos;
 import com.proyecto.gastos.com.proyecto.modelo.Usuario;
 import com.proyecto.gastos.com.proyecto.repositorio.MovimientoRepository;
 import com.proyecto.gastos.com.proyecto.repositorio.PresupuestoRepository;
@@ -23,20 +22,17 @@ public class RegistroService {
     private final UsuarioRepository usuarioRepository;
     private final MovimientoRepository movimientoRepository;
     private final PresupuestoRepository presupuestoRepository;
-    private final InicializadorDatos inicializadorDatos;
     private final PasswordEncoder passwordEncoder;
     private final JdbcTemplate jdbcTemplate;
 
     public RegistroService(UsuarioRepository usuarioRepository,
             MovimientoRepository movimientoRepository,
             PresupuestoRepository presupuestoRepository,
-            InicializadorDatos inicializadorDatos,
             PasswordEncoder passwordEncoder,
             JdbcTemplate jdbcTemplate) {
         this.usuarioRepository = usuarioRepository;
         this.movimientoRepository = movimientoRepository;
         this.presupuestoRepository = presupuestoRepository;
-        this.inicializadorDatos = inicializadorDatos;
         this.passwordEncoder = passwordEncoder;
         this.jdbcTemplate = jdbcTemplate;
     }
@@ -78,8 +74,6 @@ public class RegistroService {
             movimientoRepository.asignarSinUsuario(usuario);
             presupuestoRepository.asignarSinUsuario(usuario);
         }
-
-        inicializadorDatos.inicializarParaUsuario(usuario);
 
         if (esPrimerUsuario) {
             jdbcTemplate.execute("ALTER TABLE movimientos ALTER COLUMN usuario_id SET NOT NULL");
