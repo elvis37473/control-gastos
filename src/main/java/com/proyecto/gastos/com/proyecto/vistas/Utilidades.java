@@ -183,7 +183,6 @@ public final class Utilidades {
             .registro-layout .enlace-iniciar-sesion {
                 display: flex;
                 width: 100%;
-                max-width: 360px;
                 justify-content: center;
                 align-items: center;
                 margin: 6px 0 0;
