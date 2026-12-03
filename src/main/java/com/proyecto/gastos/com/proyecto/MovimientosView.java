@@ -42,7 +42,7 @@ import java.util.List;
 import java.util.Locale;
 import org.springframework.dao.DataAccessException;
 
-@Route(value = "", layout = MainLayout.class)
+@Route(value = "movimientos", layout = MainLayout.class)
 @PageTitle("Movimientos | Control de Gastos")
 @PermitAll
 public class MovimientosView extends VerticalLayout {
